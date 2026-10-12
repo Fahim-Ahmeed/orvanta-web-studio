@@ -1,0 +1,42 @@
+
+# Dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Coverage
+coverage/
+
+# Local editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local certificates and keys
+*.pem
+*.key
+
+# Next.js generated files
+next-env.d.ts
+.vercel/
+
+# Local environment files
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local

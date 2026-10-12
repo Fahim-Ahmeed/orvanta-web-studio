@@ -1,0 +1,29 @@
+{
+  "name": "orvanta-web-studio",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/customer",
+    "apps/admin",
+    "apps/api",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:customer": "npm run dev --workspace=@orvanta/customer",
+    "dev:admin": "npm run dev --workspace=@orvanta/admin",
+    "dev:api": "npm run dev --workspace=@orvanta/api",
+    "build": "npm run build --workspace=@orvanta/customer && npm run build --workspace=@orvanta/admin && npm run build --workspace=@orvanta/api"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.7",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.5",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3"
+  }
+}
