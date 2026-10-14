@@ -1,6 +1,14 @@
 
 export type MediaResourceType = "image" | "video" | "raw";
 
+export type MediaSortBy =
+  | "createdAt"
+  | "originalFilename"
+  | "bytes"
+  | "format";
+
+export type MediaSortOrder = "asc" | "desc";
+
 export interface UploadSignatureInput {
   resourceType: MediaResourceType;
   folder: string;
@@ -19,6 +27,10 @@ export interface MediaListInput {
   resourceType?: MediaResourceType;
   folder: string;
   search: string;
+  sortBy: MediaSortBy;
+  sortOrder: MediaSortOrder;
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 export interface ValidationResult<T> {
@@ -31,6 +43,13 @@ const RESOURCE_TYPES: MediaResourceType[] = [
   "image",
   "video",
   "raw",
+];
+
+const MEDIA_SORT_FIELDS: MediaSortBy[] = [
+  "createdAt",
+  "originalFilename",
+  "bytes",
+  "format",
 ];
 
 function isRecord(
@@ -72,10 +91,28 @@ function validateFolder(value: unknown): string | null {
 function validateResourceType(
   value: unknown,
 ): MediaResourceType | null {
-  return typeof value === "string" &&
+  return (
+    typeof value === "string" &&
     RESOURCE_TYPES.includes(value as MediaResourceType)
+  )
     ? (value as MediaResourceType)
     : null;
+}
+
+function isValidDateOnly(value: unknown): value is string {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value)
+  ) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+  );
 }
 
 export function validateUploadSignature(
@@ -180,6 +217,10 @@ export function validateMediaList(
     "resourceType",
     "folder",
     "search",
+    "sortBy",
+    "sortOrder",
+    "dateFrom",
+    "dateTo",
   ]);
 
   if (Object.keys(query).some((key) => !allowed.has(key))) {
@@ -223,19 +264,61 @@ export function validateMediaList(
     query.resourceType === undefined
       ? undefined
       : validateResourceType(query.resourceType);
-const folderValue = query.folder ?? "all";
 
-const folder =
-  folderValue === "all"
-    ? "all"
-    : validateFolder(folderValue);
+  const folderValue = query.folder ?? "all";
+
+  const folder =
+    folderValue === "all"
+      ? "all"
+      : validateFolder(folderValue);
+
   const search = query.search ?? "";
+
+  const sortByValue = query.sortBy ?? "createdAt";
+  const sortOrderValue = query.sortOrder ?? "desc";
+
+  const sortBy =
+    typeof sortByValue === "string" &&
+    MEDIA_SORT_FIELDS.includes(sortByValue as MediaSortBy)
+      ? (sortByValue as MediaSortBy)
+      : null;
+
+  const sortOrder =
+    sortOrderValue === "asc" || sortOrderValue === "desc"
+      ? sortOrderValue
+      : null;
+
+  const dateFromValue = query.dateFrom;
+  const dateToValue = query.dateTo;
+
+  const dateFrom =
+    dateFromValue === undefined
+      ? undefined
+      : isValidDateOnly(dateFromValue)
+        ? dateFromValue
+        : null;
+
+  const dateTo =
+    dateToValue === undefined
+      ? undefined
+      : isValidDateOnly(dateToValue)
+        ? dateToValue
+        : null;
 
   if (
     (query.resourceType !== undefined && !resourceType) ||
     !folder ||
     typeof search !== "string" ||
-    search.length > 100
+    search.length > 100 ||
+    sortBy === null ||
+    sortOrder === null ||
+    dateFrom === null ||
+    dateTo === null ||
+    (
+      typeof dateFrom === "string" &&
+      typeof dateTo === "string" &&
+      dateFrom > dateTo
+    )
   ) {
     return {
       success: false,
@@ -251,6 +334,10 @@ const folder =
       resourceType: resourceType ?? undefined,
       folder,
       search: search.trim(),
+      sortBy,
+      sortOrder,
+      ...(typeof dateFrom === "string" ? { dateFrom } : {}),
+      ...(typeof dateTo === "string" ? { dateTo } : {}),
     },
   };
 }

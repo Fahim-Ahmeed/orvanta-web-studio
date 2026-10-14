@@ -1,26 +1,60 @@
 
-import { baseApi } from "../../../lib/baseApi";
-
+import { baseApi } from "@/lib/baseApi";
 import type {
   ConfirmMediaUploadInput,
-  MediaListParams,
+  MediaItem,
   MediaListResponse,
   MediaResponse,
+  MediaResourceType,
   UploadSignatureInput,
   UploadSignatureResponse,
 } from "../types/media.types";
 
+export type MediaSortBy =
+  | "createdAt"
+  | "originalFilename"
+  | "bytes"
+  | "format";
+
+export type MediaSortOrder = "asc" | "desc";
+
+export interface GetMediaParams {
+  page: number;
+  limit?: number;
+  resourceType?: MediaResourceType;
+  folder?: string;
+  search?: string;
+  sortBy?: MediaSortBy;
+  sortOrder?: MediaSortOrder;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
 export const mediaApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getMedia: builder.query<MediaListResponse, MediaListParams>({
-      query: ({ page, limit = 24, resourceType, folder = "orvanta", search = "" }) => ({
+    getMedia: builder.query<MediaListResponse, GetMediaParams>({
+      query: ({
+        page,
+        limit = 24,
+        resourceType,
+        folder = "all",
+        search = "",
+        sortBy = "createdAt",
+        sortOrder = "desc",
+        dateFrom,
+        dateTo,
+      }) => ({
         url: "media",
         params: {
           page,
           limit,
           folder,
+          search,
+          sortBy,
+          sortOrder,
           ...(resourceType ? { resourceType } : {}),
-          ...(search.trim() ? { search: search.trim() } : {}),
+          ...(dateFrom ? { dateFrom } : {}),
+          ...(dateTo ? { dateTo } : {}),
         },
       }),
       providesTags: (result) =>

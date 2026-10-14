@@ -10,6 +10,7 @@ import {
   confirmMediaUpload,
   syncCloudinaryMedia,
   MediaServiceError,
+  DEFAULT_MEDIA_FOLDER,
 } from "../services/media.service";
 
 import {
@@ -34,6 +35,10 @@ function handleMediaError(
   }
 
   next(error);
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export async function createUploadSignatureController(
@@ -108,47 +113,109 @@ export async function getMediaController(
     return;
   }
 
-  const { page, limit, resourceType, folder, search } =
-    validation.data;
+  const {
+    page,
+    limit,
+    resourceType,
+    folder,
+    search,
+    sortBy,
+    sortOrder,
+    dateFrom,
+    dateTo,
+  } = validation.data;
 
+  const filter: Record<string, unknown> = {};
 
+  // Always keep the gallery limited to the application's root folder.
+  // Selecting "all" means all folders inside "orvanta", not every
+  // unrelated folder in the Cloudinary account.
+  const rootPattern = `^${escapeRegex(DEFAULT_MEDIA_FOLDER)}(?:/|$)`;
 
-const escapedFolder = folder.replace(
-  /[.*+?^${}()|[\]\\]/g,
-  "\\$&",
-);
+  if (folder === "all" || folder === DEFAULT_MEDIA_FOLDER) {
+    filter.folder = { $regex: rootPattern };
+  } else {
+    const escapedFolder = escapeRegex(folder);
 
-const filter: Record<string, unknown> =
-  folder === "all"
-    ? {}
-    : {
-        folder: {
-          $regex: `^${escapedFolder}(?:/|$)`,
-        },
-      };
+    filter.folder = {
+      $regex: `^${escapedFolder}(?:/|$)`,
+    };
+  }
 
   if (resourceType) {
     filter.resourceType = resourceType;
   }
 
   if (search) {
-    const escapedSearch = search.replace(
-      /[.*+?^${}()|[\]\\]/g,
-      "\\$&",
-    );
+    const escapedSearch = escapeRegex(search);
 
     filter.$or = [
-      { originalFilename: { $regex: escapedSearch, $options: "i" } },
-      { displayName: { $regex: escapedSearch, $options: "i" } },
-      { publicId: { $regex: escapedSearch, $options: "i" } },
-      { tags: { $regex: escapedSearch, $options: "i" } },
+      {
+        originalFilename: {
+          $regex: escapedSearch,
+          $options: "i",
+        },
+      },
+      {
+        displayName: {
+          $regex: escapedSearch,
+          $options: "i",
+        },
+      },
+      {
+        publicId: {
+          $regex: escapedSearch,
+          $options: "i",
+        },
+      },
+      {
+        tags: {
+          $regex: escapedSearch,
+          $options: "i",
+        },
+      },
     ];
   }
+
+  if (dateFrom || dateTo) {
+    const uploadedAt: Record<string, Date> = {};
+
+    if (dateFrom) {
+      uploadedAt.$gte = new Date(
+        `${dateFrom}T00:00:00.000Z`,
+      );
+    }
+
+    if (dateTo) {
+      const exclusiveEnd = new Date(
+        `${dateTo}T00:00:00.000Z`,
+      );
+
+      exclusiveEnd.setUTCDate(
+        exclusiveEnd.getUTCDate() + 1,
+      );
+
+      uploadedAt.$lt = exclusiveEnd;
+    }
+
+    filter.uploadedAt = uploadedAt;
+  }
+
+  const sortDirection = sortOrder === "asc" ? 1 : -1;
+
+  // Keep compatibility with the existing Admin query parameter.
+  const sortField =
+    sortBy === "createdAt" ? "uploadedAt" : sortBy;
+
+  const sortOptions: Record<string, 1 | -1> = {
+    [sortField]: sortDirection,
+    _id: sortDirection,
+  };
 
   try {
     const [media, total] = await Promise.all([
       Media.find(filter)
-        .sort({ createdAt: -1 })
+        .sort(sortOptions)
         .skip((page - 1) * limit)
         .limit(limit)
         .exec(),
@@ -170,6 +237,7 @@ const filter: Record<string, unknown> =
     next(error);
   }
 }
+
 export async function syncCloudinaryMediaController(
   _req: Request,
   res: Response,
@@ -184,6 +252,6 @@ export async function syncCloudinaryMediaController(
       synced: result.synced,
     });
   } catch (error) {
-    next(error);
+    handleMediaError(error, next, res);
   }
 }

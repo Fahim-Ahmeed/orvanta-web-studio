@@ -1,8 +1,26 @@
 
 import { cloudinary } from "../../../config/cloudinary";
-import { Media } from "../models/media.model";
 import { env } from "../../../config/env";
+import { Media } from "../models/media.model";
+
 export const DEFAULT_MEDIA_FOLDER = "orvanta";
+
+type MediaResourceType = "image" | "video" | "raw";
+
+interface CloudinaryMediaAsset {
+  asset_id: string;
+  public_id: string;
+  secure_url: string;
+  resource_type: MediaResourceType;
+  format: string;
+  bytes: number;
+  width?: number;
+  height?: number;
+  asset_folder?: string;
+  folder?: string;
+  original_filename?: string;
+  created_at: string;
+}
 
 export class MediaServiceError extends Error {
   constructor(
@@ -15,7 +33,7 @@ export class MediaServiceError extends Error {
 }
 
 export interface MediaUploadSignatureInput {
-  resourceType: "image" | "video" | "raw";
+  resourceType: MediaResourceType;
   folder?: string;
 }
 
@@ -36,29 +54,78 @@ function normalizeFolder(folder?: string): string {
   ) {
     throw new MediaServiceError("Invalid media folder.", 400);
   }
-if (
-  value !== DEFAULT_MEDIA_FOLDER &&
-  !value.startsWith(`${DEFAULT_MEDIA_FOLDER}/`)
-) {
-  throw new MediaServiceError(
-    "Media must be stored inside the orvanta folder.",
-    400,
-  );
-}
+
+  if (
+    value !== DEFAULT_MEDIA_FOLDER &&
+    !value.startsWith(`${DEFAULT_MEDIA_FOLDER}/`)
+  ) {
+    throw new MediaServiceError(
+      "Media must be stored inside the orvanta folder.",
+      400,
+    );
+  }
+
   return value;
+}
+
+function getCloudinaryUploadDate(value: string | undefined): Date {
+  if (!value) {
+    throw new MediaServiceError(
+      "Cloudinary upload date is missing.",
+      502,
+    );
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    throw new MediaServiceError(
+      "Cloudinary upload date is invalid.",
+      502,
+    );
+  }
+
+  return date;
+}
+
+/**
+ * Cloudinary may return asset_folder, folder, or both.
+ * For assets in dynamic folders, asset_folder is preferred.
+ * public_id is only used as a fallback.
+ */
+function getCloudinaryFolder(asset: CloudinaryMediaAsset): string {
+  if (typeof asset.asset_folder === "string") {
+    return asset.asset_folder;
+  }
+
+  if (typeof asset.folder === "string") {
+    return asset.folder;
+  }
+
+  const lastSlash = asset.public_id.lastIndexOf("/");
+
+  return lastSlash >= 0
+    ? asset.public_id.slice(0, lastSlash)
+    : "";
+}
+
+function isInsideDefaultFolder(folder: string): boolean {
+  return (
+    folder === DEFAULT_MEDIA_FOLDER ||
+    folder.startsWith(`${DEFAULT_MEDIA_FOLDER}/`)
+  );
 }
 
 export function createUploadSignature(
   input: MediaUploadSignatureInput,
 ) {
   const folder = normalizeFolder(input.folder);
-
   const timestamp = Math.floor(Date.now() / 1000);
 
-const params = {
-  timestamp,
-  asset_folder: folder,
-};
+  const params = {
+    timestamp,
+    asset_folder: folder,
+  };
 
   const signature = cloudinary.utils.api_sign_request(
     params,
@@ -78,25 +145,23 @@ const params = {
 export interface ConfirmMediaUploadInput {
   assetId: string;
   publicId: string;
-  resourceType: "image" | "video" | "raw";
+  resourceType: MediaResourceType;
   folder?: string;
 }
 
 export async function confirmMediaUpload(
   input: ConfirmMediaUploadInput,
 ) {
-  const folder = normalizeFolder(input.folder);
+  const expectedFolder = normalizeFolder(input.folder);
 
- if (!input.assetId.trim() || !input.publicId.trim()) {
+  if (!input.assetId.trim() || !input.publicId.trim()) {
     throw new MediaServiceError(
       "Invalid uploaded asset details.",
       400,
     );
   }
 
-  let asset: Awaited<
-    ReturnType<typeof cloudinary.api.resource>
-  >;
+  let asset: Awaited<ReturnType<typeof cloudinary.api.resource>>;
 
   try {
     asset = await cloudinary.api.resource(
@@ -110,12 +175,28 @@ export async function confirmMediaUpload(
     );
   }
 
- const verifiedFolder = asset.asset_folder || asset.folder || folder;
+  const verifiedAsset = asset as typeof asset & {
+    asset_id: string;
+    public_id: string;
+    secure_url: string;
+    resource_type: MediaResourceType;
+    format: string;
+    bytes: number;
+    width?: number;
+    height?: number;
+    asset_folder?: string;
+    folder?: string;
+    original_filename?: string;
+    created_at: string;
+  };
+
+  const verifiedFolder = getCloudinaryFolder(verifiedAsset);
 
   if (
-    asset.asset_id !== input.assetId ||
-    asset.public_id !== input.publicId ||
-    verifiedFolder !== folder
+    verifiedAsset.asset_id !== input.assetId ||
+    verifiedAsset.public_id !== input.publicId ||
+    verifiedFolder !== expectedFolder ||
+    !isInsideDefaultFolder(verifiedFolder)
   ) {
     throw new MediaServiceError(
       "Cloudinary asset verification failed.",
@@ -124,38 +205,42 @@ export async function confirmMediaUpload(
   }
 
   const media = await Media.findOneAndUpdate(
-    { assetId: asset.asset_id },
+    { assetId: verifiedAsset.asset_id },
     {
       $set: {
-        assetId: asset.asset_id,
-        publicId: asset.public_id,
-        secureUrl: asset.secure_url,
-        resourceType: asset.resource_type,
-        format: asset.format,
-        bytes: asset.bytes,
-        width: asset.width ?? null,
-        height: asset.height ?? null,
+        assetId: verifiedAsset.asset_id,
+        publicId: verifiedAsset.public_id,
+        secureUrl: verifiedAsset.secure_url,
+        resourceType: verifiedAsset.resource_type,
+        format: verifiedAsset.format,
+        bytes: verifiedAsset.bytes,
+        width: verifiedAsset.width ?? null,
+        height: verifiedAsset.height ?? null,
         folder: verifiedFolder,
-        originalFilename: asset.original_filename ?? "",
+        originalFilename: verifiedAsset.original_filename ?? "",
+        uploadedAt: getCloudinaryUploadDate(
+          verifiedAsset.created_at,
+        ),
       },
     },
-   {
-  returnDocument: "after",
-  upsert: true,
-  runValidators: true,
-  setDefaultsOnInsert: true,
-},
+    {
+      returnDocument: "after",
+      upsert: true,
+      runValidators: true,
+      setDefaultsOnInsert: true,
+    },
   ).exec();
 
   return media;
 }
 
-
-
-
-
 export async function syncCloudinaryMedia() {
-  const resourceTypes = ["image", "video", "raw"] as const;
+  const resourceTypes: MediaResourceType[] = [
+    "image",
+    "video",
+    "raw",
+  ];
+
   const processedAssetIds = new Set<string>();
   let synced = 0;
 
@@ -170,33 +255,35 @@ export async function syncCloudinaryMedia() {
         ...(nextCursor ? { next_cursor: nextCursor } : {}),
       });
 
-      const resources = result.resources as unknown as Array<{
-        asset_id: string;
-        public_id: string;
-        secure_url: string;
-        resource_type: "image" | "video" | "raw";
-        format: string;
-        bytes: number;
-        width?: number;
-        height?: number;
-        asset_folder?: string;
-        folder?: string;
-        original_filename?: string;
-      }>;
+      const resources =
+        result.resources as unknown as CloudinaryMediaAsset[];
 
       const operations = resources
-        .filter(
-          (asset) =>
-            typeof asset.asset_id === "string" &&
-            asset.asset_id.length > 0 &&
-            !processedAssetIds.has(asset.asset_id),
-        )
+        .filter((asset) => {
+          if (
+            typeof asset.asset_id !== "string" ||
+            !asset.asset_id ||
+            processedAssetIds.has(asset.asset_id)
+          ) {
+            return false;
+          }
+
+          const folder = getCloudinaryFolder(asset);
+
+          // Only import assets inside the application's media folder.
+          if (!isInsideDefaultFolder(folder)) {
+            return false;
+          }
+
+          return true;
+        })
         .map((asset) => {
           processedAssetIds.add(asset.asset_id);
 
-          const publicIdFolder = asset.public_id.includes("/")
-            ? asset.public_id.slice(0, asset.public_id.lastIndexOf("/"))
-            : "";
+          const folder = getCloudinaryFolder(asset);
+          const uploadedAt = getCloudinaryUploadDate(
+            asset.created_at,
+          );
 
           return {
             updateOne: {
@@ -211,11 +298,9 @@ export async function syncCloudinaryMedia() {
                   bytes: asset.bytes,
                   width: asset.width ?? null,
                   height: asset.height ?? null,
-                  folder:
-                    asset.asset_folder ??
-                    asset.folder ??
-                    publicIdFolder,
+                  folder,
                   originalFilename: asset.original_filename ?? "",
+                  uploadedAt,
                 },
               },
               upsert: true,
@@ -234,5 +319,3 @@ export async function syncCloudinaryMedia() {
 
   return { synced };
 }
-
-
