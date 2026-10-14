@@ -85,5 +85,6 @@ export const env = {
   ADMIN_ORIGINS: adminOrigins,
   COOKIE_NAME: cookieName,
   COOKIE_SECURE: nodeEnv === "production",
-  COOKIE_SAME_SITE: "lax" as const,
+  COOKIE_SAME_SITE:
+  nodeEnv === "production" ? ("none" as const) : ("lax" as const),
 };
