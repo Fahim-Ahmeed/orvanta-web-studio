@@ -1,0 +1,69 @@
+
+export interface AdminNavigationItem {
+  label: string;
+  href: string;
+  description: string;
+}
+
+export interface AdminNavigationGroup {
+  label: string;
+  items: AdminNavigationItem[];
+}
+
+export const adminNavigation: AdminNavigationGroup[] = [
+  {
+    label: "Workspace",
+    items: [
+      {
+        label: "Dashboard",
+        href: "/dashboard",
+        description: "Overview and workspace activity",
+      },
+    ],
+  },
+  {
+    label: "Business",
+    items: [
+      {
+        label: "Projects",
+        href: "/dashboard/projects",
+        description: "Manage client projects",
+      },
+      {
+        label: "Services",
+        href: "/dashboard/services",
+        description: "Manage offered services",
+      },
+      {
+        label: "Leads",
+        href: "/dashboard/leads",
+        description: "Manage inquiries and potential clients",
+      },
+    ],
+  },
+  {
+    label: "Content",
+    items: [
+      {
+        label: "Media",
+        href: "/dashboard/media",
+        description: "Manage uploaded media",
+      },
+      {
+        label: "Pages",
+        href: "/dashboard/pages",
+        description: "Manage website pages",
+      },
+      {
+        label: "Blog",
+        href: "/dashboard/blog",
+        description: "Manage articles and posts",
+      },
+      {
+        label: "SEO",
+        href: "/dashboard/seo",
+        description: "Manage search optimization",
+      },
+    ],
+  },
+];

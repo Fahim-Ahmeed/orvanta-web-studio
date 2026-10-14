@@ -1,0 +1,238 @@
+"use client";
+
+import type { FormEvent } from "react";
+import type { ProjectInput } from "../types/project.types";
+
+interface ProjectFormProps {
+  form: ProjectInput;
+  isEditing: boolean;
+  isSaving: boolean;
+  error: string;
+  onFieldChange: <K extends keyof ProjectInput>(
+    field: K,
+    value: ProjectInput[K],
+  ) => void;
+  onTitleChange: (value: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+}
+
+const inputClass =
+  "mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
+
+const labelClass = "block text-sm font-medium text-slate-700";
+
+export default function ProjectForm({
+  form,
+  isEditing,
+  isSaving,
+  error,
+  onFieldChange,
+  onTitleChange,
+  onSubmit,
+  onCancel,
+}: ProjectFormProps) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+      <h2 className="text-lg font-semibold text-slate-900">
+        {isEditing ? "Edit Project" : "Create a New Project"}
+      </h2>
+
+      <p className="mt-1 text-sm text-slate-500">
+        Fields marked with * are required.
+      </p>
+
+      <form onSubmit={onSubmit} className="mt-6 space-y-5">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+          <div>
+            <label htmlFor="project-title" className={labelClass}>
+              Project Title *
+            </label>
+            <input
+              id="project-title"
+              className={inputClass}
+              value={form.title}
+              onChange={(event) => onTitleChange(event.target.value)}
+              minLength={2}
+              maxLength={150}
+              required
+              placeholder="e.g. Orvanta Website"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="project-slug" className={labelClass}>
+              Slug *
+            </label>
+            <input
+              id="project-slug"
+              className={inputClass}
+              value={form.slug}
+              onChange={(event) =>
+                onFieldChange("slug", event.target.value.toLowerCase())
+              }
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              maxLength={180}
+              required
+              placeholder="orvanta-website"
+            />
+            <p className="mt-1 text-xs text-slate-500">
+              Lowercase letters, numbers and single hyphens only.
+            </p>
+          </div>
+
+          <div>
+            <label htmlFor="project-category" className={labelClass}>
+              Category *
+            </label>
+            <input
+              id="project-category"
+              className={inputClass}
+              value={form.category}
+              onChange={(event) =>
+                onFieldChange("category", event.target.value)
+              }
+              maxLength={100}
+              required
+              placeholder="e.g. Web Development"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="project-client" className={labelClass}>
+              Client
+            </label>
+            <input
+              id="project-client"
+              className={inputClass}
+              value={form.client}
+              onChange={(event) => onFieldChange("client", event.target.value)}
+              maxLength={150}
+              placeholder="Client name (optional)"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="project-thumbnail" className={labelClass}>
+              Thumbnail URL
+            </label>
+            <input
+              id="project-thumbnail"
+              type="url"
+              className={inputClass}
+              value={form.thumbnailUrl}
+              onChange={(event) =>
+                onFieldChange("thumbnailUrl", event.target.value)
+              }
+              placeholder="https://example.com/image.jpg"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="project-url" className={labelClass}>
+              Project URL
+            </label>
+            <input
+              id="project-url"
+              type="url"
+              className={inputClass}
+              value={form.projectUrl}
+              onChange={(event) =>
+                onFieldChange("projectUrl", event.target.value)
+              }
+              placeholder="https://example.com"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="project-status" className={labelClass}>
+              Status
+            </label>
+            <select
+              id="project-status"
+              className={inputClass}
+              value={form.status}
+              onChange={(event) =>
+                onFieldChange(
+                  "status",
+                  event.target.value as ProjectInput["status"],
+                )
+              }
+            >
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="project-order" className={labelClass}>
+              Display Order
+            </label>
+            <input
+              id="project-order"
+              type="number"
+              min={0}
+              step={1}
+              className={inputClass}
+              value={form.displayOrder}
+              onChange={(event) =>
+                onFieldChange("displayOrder", Number(event.target.value))
+              }
+              required
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="project-description" className={labelClass}>
+            Description *
+          </label>
+          <textarea
+            id="project-description"
+            className={inputClass}
+            value={form.description}
+            onChange={(event) =>
+              onFieldChange("description", event.target.value)
+            }
+            maxLength={5000}
+            rows={5}
+            required
+            placeholder="Describe the project..."
+          />
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {error}
+          </div>
+        )}
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={onCancel}
+            className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            Cancel
+          </button>
+
+          <button
+            type="submit"
+            disabled={isSaving}
+            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSaving
+              ? "Saving..."
+              : isEditing
+                ? "Save Changes"
+                : "Create Project"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

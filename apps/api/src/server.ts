@@ -1,23 +1,96 @@
-﻿import express from "express";
+﻿import mongoose from "mongoose";
+import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
-
-dotenv.config();
+import cookieParser from "cookie-parser";
+import { errorMiddleware } from "./middleware/error.middleware";
+import { env } from "./config/env";
+import { connectDatabase } from "./config/database";
+import authRoutes from "./features/authentication/routes/auth.routes";
+import projectRoutes from "./features/projects/routes/project.routes";
 
 const app = express();
-const PORT = Number(process.env.PORT) || 5000;
 
-app.use(cors());
-app.use(express.json());
+app.disable("x-powered-by");
 
-app.get("/api/health", (_req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "Orvanta API is running",
-    timestamp: new Date().toISOString(),
-  });
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || env.ADMIN_ORIGINS.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      // Do not grant CORS access to unapproved origins.
+      callback(null, false);
+    },
+    credentials: true,
+  }),
+);
+
+app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
+
+
+
+app.get("/api/health", async (_req, res) => {
+  const timestamp = new Date().toISOString();
+
+  try {
+    if (
+      mongoose.connection.readyState !== 1 ||
+      !mongoose.connection.db
+    ) {
+      throw new Error("MongoDB is not connected.");
+    }
+
+    await mongoose.connection.db.admin().ping();
+
+    res.status(200).json({
+      success: true,
+      message: "Orvanta API is running",
+      services: {
+        api: "healthy",
+        database: "healthy",
+      },
+      timestamp,
+    });
+  } catch {
+    res.status(503).json({
+      success: false,
+      message:
+        "Orvanta API is running, but the database is unavailable.",
+      services: {
+        api: "healthy",
+        database: "unavailable",
+      },
+      timestamp,
+    });
+  }
 });
 
-app.listen(PORT, () => {
-  console.log(`Orvanta API running at http://localhost:${PORT}`);
-});
+
+
+app.use("/api/auth", authRoutes);
+app.use("/api/projects", projectRoutes);
+
+app.use(errorMiddleware);
+
+async function startServer(): Promise<void> {
+  try {
+    await connectDatabase();
+
+    app.listen(env.PORT, () => {
+      console.log(
+        `Orvanta API running at http://localhost:${env.PORT}`,
+      );
+    });
+  } catch (error) {
+    console.error(
+      "Failed to start Orvanta API:",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    process.exit(1);
+  }
+}
+
+void startServer();
