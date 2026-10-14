@@ -21,7 +21,7 @@ export default function ProjectsTable({
     return (
       <div className="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
         <h3 className="text-base font-semibold text-slate-900">
-          No projects found
+          No Projects Found
         </h3>
         <p className="mt-2 text-sm text-slate-500">
           Create your first project to get started.
