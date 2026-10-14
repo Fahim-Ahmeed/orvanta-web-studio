@@ -1,4 +1,5 @@
-
+import type { ValidationResult } from "../../../shared/validation/validation.types";
+import { parsePositiveInteger } from "../../../shared/pagination/pagination.utils";
 export type MediaResourceType = "image" | "video" | "raw";
 
 export type MediaSortBy =
@@ -31,12 +32,6 @@ export interface MediaListInput {
   sortOrder: MediaSortOrder;
   dateFrom?: string;
   dateTo?: string;
-}
-
-export interface ValidationResult<T> {
-  success: boolean;
-  data?: T;
-  message?: string;
 }
 
 const RESOURCE_TYPES: MediaResourceType[] = [
@@ -230,35 +225,33 @@ export function validateMediaList(
     };
   }
 
-  const pageValue = query.page ?? "1";
-  const limitValue = query.limit ?? "24";
+const pageValue = query.page ?? "1";
+const limitValue = query.limit ?? "24";
 
-  if (
-    typeof pageValue !== "string" ||
-    !/^[1-9]\d*$/.test(pageValue) ||
-    typeof limitValue !== "string" ||
-    !/^[1-9]\d*$/.test(limitValue)
-  ) {
-    return {
-      success: false,
-      message: "Page and limit must be positive integers.",
-    };
-  }
+const page = parsePositiveInteger(pageValue, {
+  defaultValue: 1,
+});
 
-  const page = Number(pageValue);
-  const limit = Number(limitValue);
+const limit = parsePositiveInteger(limitValue, {
+  defaultValue: 24,
+});
 
-  if (
-    !Number.isSafeInteger(page) ||
-    !Number.isSafeInteger(limit) ||
-    limit > 100 ||
-    !Number.isSafeInteger((page - 1) * limit)
-  ) {
-    return {
-      success: false,
-      message: "Invalid pagination values.",
-    };
-  }
+if (page === null || limit === null) {
+  return {
+    success: false,
+    message: "Page and limit must be positive integers.",
+  };
+}
+
+if (
+  limit > 100 ||
+  !Number.isSafeInteger((page - 1) * limit)
+) {
+  return {
+    success: false,
+    message: "Invalid pagination values.",
+  };
+}
 
   const resourceType =
     query.resourceType === undefined

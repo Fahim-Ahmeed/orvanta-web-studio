@@ -1,4 +1,4 @@
-
+import type { ValidationResult } from "../../../shared/validation/validation.types";
 export interface ProjectInput {
   title: string;
   slug: string;
@@ -23,12 +23,6 @@ export interface ValidatedProjectInput {
   displayOrder: number;
 }
 
-export interface ValidationResult {
-  success: boolean;
-  data?: ValidatedProjectInput;
-  message?: string;
-}
-
 function isValidOptionalUrl(value: string): boolean {
   if (!value) {
     return true;
@@ -49,7 +43,7 @@ function isValidOptionalUrl(value: string): boolean {
 
 export function validateProjectInput(
   input: unknown,
-): ValidationResult {
+):  ValidationResult<ValidatedProjectInput>  {
   if (
     typeof input !== "object" ||
     input === null ||

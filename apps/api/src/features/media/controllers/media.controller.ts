@@ -1,4 +1,4 @@
-
+import { createPaginationMeta } from "../../../shared/pagination/pagination.utils";
 import type {
   Request,
   Response,
@@ -232,12 +232,7 @@ export async function getMediaController(
     res.status(200).json({
       success: true,
       media,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      pagination: createPaginationMeta(page, limit, total),
     });
   } catch (error) {
     next(error);

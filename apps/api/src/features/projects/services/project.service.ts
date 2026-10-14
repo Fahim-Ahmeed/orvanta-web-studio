@@ -1,6 +1,6 @@
 
 import mongoose from "mongoose";
-
+import { createPaginationMeta } from "../../../shared/pagination/pagination.utils";
 import {
   Project,
   type ProjectDocument,
@@ -75,12 +75,11 @@ export async function getProjects(page: number = 1) {
 
   return {
     projects,
-    pagination: {
-      page,
-      limit: PROJECTS_PAGE_SIZE,
-      total,
-      totalPages: Math.ceil(total / PROJECTS_PAGE_SIZE),
-    },
+    pagination: createPaginationMeta(
+  page,
+  PROJECTS_PAGE_SIZE,
+  total,
+),
   };
 }
 

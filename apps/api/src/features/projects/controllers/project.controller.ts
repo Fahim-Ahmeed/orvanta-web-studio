@@ -1,4 +1,5 @@
-
+import {parsePositiveInteger,} from "../../../shared/pagination/pagination.utils";
+import type { ApiSuccessResponse } from "../../../shared/http/api-response";
 import type {
   Request,
   Response,
@@ -54,23 +55,13 @@ function handleControllerError(
 }
 
 function getPageNumber(value: unknown): number | null {
-  if (value === undefined) {
-    return 1;
-  }
+  const page = parsePositiveInteger(value, {
+    defaultValue: 1,
+  });
 
   if (
-    typeof value !== "string" ||
-    !/^[1-9]\d*$/.test(value)
-  ) {
-    return null;
-  }
-
-  const page = Number(value);
-  const skip = (page - 1) * PROJECTS_PAGE_SIZE;
-
-  if (
-    !Number.isSafeInteger(page) ||
-    !Number.isSafeInteger(skip)
+    page === null ||
+    !Number.isSafeInteger((page - 1) * PROJECTS_PAGE_SIZE)
   ) {
     return null;
   }
@@ -122,16 +113,19 @@ export async function getProjectsController(
   }
 
   try {
-    const result = await getProjects(page);
+  const result = await getProjects(page);
 
-    res.status(200).json({
-      success: true,
-      projects: result.projects,
-      pagination: result.pagination,
-    });
-  } catch (error) {
-    next(error);
-  }
+  res.status(200).json({
+    success: true,
+    projects: result.projects,
+    pagination: result.pagination,
+  } satisfies ApiSuccessResponse<{
+    projects: typeof result.projects;
+    pagination: typeof result.pagination;
+  }>);
+} catch (error) {
+  next(error);
+}
 }
 
 export async function getProjectByIdController(
