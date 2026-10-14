@@ -30,6 +30,39 @@ export interface GetMediaParams {
   dateTo?: string;
 }
 
+export interface UpdateMediaMetadataInput {
+  mediaId: string;
+  displayName: string;
+  altText: string;
+  tags: string[];
+}
+
+export interface UpdateMediaMetadataResponse {
+  success: boolean;
+  message: string;
+  media: MediaItem;
+}
+
+export interface MediaUsageItem {
+  type: string;
+  id: string;
+  title: string;
+  slug: string;
+}
+
+export interface MediaUsageResponse {
+  success: boolean;
+  mediaId: string;
+  usageCount: number;
+  usages: MediaUsageItem[];
+}
+
+export interface DeleteMediaResponse {
+  success: boolean;
+  mediaId: string;
+  message: string;
+}
+
 export const mediaApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getMedia: builder.query<MediaListResponse, GetMediaParams>({
@@ -69,6 +102,27 @@ export const mediaApi = baseApi.injectEndpoints({
           : [{ type: "Media" as const, id: "LIST" }],
     }),
 
+    getMediaUsage: builder.query<MediaUsageResponse, string>({
+      query: (mediaId) => ({
+        url: `media/${encodeURIComponent(mediaId)}/usage`,
+        method: "GET",
+      }),
+      providesTags: (_result, _error, mediaId) => [
+        { type: "Media" as const, id: mediaId },
+      ],
+    }),
+
+    deleteMedia: builder.mutation<DeleteMediaResponse, string>({
+      query: (mediaId) => ({
+        url: `media/${encodeURIComponent(mediaId)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, mediaId) => [
+        { type: "Media" as const, id: mediaId },
+        { type: "Media" as const, id: "LIST" },
+      ],
+    }),
+
     createMediaUploadSignature: builder.mutation<
       UploadSignatureResponse,
       UploadSignatureInput
@@ -102,13 +156,35 @@ export const mediaApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: [{ type: "Media", id: "LIST" }],
     }),
+
+    updateMediaMetadata: builder.mutation<
+      UpdateMediaMetadataResponse,
+      UpdateMediaMetadataInput
+    >({
+      query: ({ mediaId, displayName, altText, tags }) => ({
+        url: `media/${encodeURIComponent(mediaId)}/metadata`,
+        method: "PATCH",
+        body: {
+          displayName,
+          altText,
+          tags,
+        },
+      }),
+      invalidatesTags: (_result, _error, { mediaId }) => [
+        { type: "Media", id: mediaId },
+        { type: "Media", id: "LIST" },
+      ],
+    }),
   }),
   overrideExisting: false,
 });
 
 export const {
   useGetMediaQuery,
+  useGetMediaUsageQuery,
+  useDeleteMediaMutation,
   useCreateMediaUploadSignatureMutation,
   useConfirmMediaUploadMutation,
   useSyncMediaMutation,
+  useUpdateMediaMetadataMutation,
 } = mediaApi;

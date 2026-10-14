@@ -3,12 +3,15 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { toast } from "sonner";
-
+import ImageEditorModal from "./shared/ImageEditorModal";
 import {
   useConfirmMediaUploadMutation,
   useCreateMediaUploadSignatureMutation,
+  useDeleteMediaMutation,
   useGetMediaQuery,
+  useGetMediaUsageQuery,
   useSyncMediaMutation,
+  useUpdateMediaMetadataMutation,
   type MediaSortBy,
   type MediaSortOrder,
 } from "../api/mediaApi";
@@ -63,13 +66,30 @@ export default function MediaPageContent() {
   const [resourceType, setResourceType] = useState<MediaResourceType | "all">(
     "all",
   );
+  const [isImageEditorOpen, setIsImageEditorOpen] = useState(false);
   const [folder, setFolder] = useState("all");
+  const [updateMediaMetadata, { isLoading: isSavingMetadata }] =
+    useUpdateMediaMetadataMutation();
   const [sortBy, setSortBy] = useState<MediaSortBy>("createdAt");
   const [sortOrder, setSortOrder] = useState<MediaSortOrder>("desc");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
+  const {
+    data: mediaUsage,
+    isLoading: isLoadingUsage,
+    isFetching: isFetchingUsage,
+    isError: isUsageError,
+    error: usageError,
+    refetch: refetchUsage,
+  } = useGetMediaUsageQuery(selectedMedia?._id ?? "", {
+    skip: !selectedMedia,
+  });
+
+  const [deleteMedia, { isLoading: isDeletingMedia }] =
+    useDeleteMediaMutation();
+
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -102,7 +122,107 @@ export default function MediaPageContent() {
   const media = data?.media ?? [];
   const totalPages = data?.pagination.totalPages ?? 0;
   const total = data?.pagination.total ?? 0;
+  async function handleSaveMetadata(
+    mediaId: string,
+    input: {
+      displayName: string;
+      altText: string;
+      tags: string[];
+    },
+  ) {
+    try {
+      await updateMediaMetadata({
+        mediaId,
+        ...input,
+      }).unwrap();
 
+      toast.success("Media metadata updated successfully.");
+      await refetch();
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
+      throw error;
+    }
+  }
+  async function handleDeleteMedia(mediaId: string) {
+    try {
+      const result = await deleteMedia(mediaId).unwrap();
+
+      toast.success(result.message || "Media asset deleted successfully.");
+
+      setIsImageEditorOpen(false);
+      setSelectedMedia(null);
+
+      await refetch();
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
+      throw error;
+    }
+  }
+  async function handleSaveEditedImage(file: File) {
+    if (!selectedMedia || selectedMedia.resourceType !== "image") {
+      throw new Error("Please select an image to edit.");
+    }
+
+    try {
+      const signatureResponse = await createUploadSignature({
+        resourceType: "image",
+        folder: selectedMedia.folder,
+      }).unwrap();
+
+      const signature = signatureResponse.signature;
+      const formData = new FormData();
+
+      formData.append("file", file);
+      formData.append("api_key", signature.apiKey);
+      formData.append("timestamp", String(signature.timestamp));
+      formData.append("signature", signature.signature);
+      formData.append("asset_folder", signature.folder);
+
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${signature.cloudName}/image/upload`,
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+
+      const uploadResult = (await response.json()) as CloudinaryUploadResponse;
+
+      if (!response.ok) {
+        throw new Error(
+          uploadResult.error?.message || "Edited image upload failed.",
+        );
+      }
+
+      if (
+        !uploadResult.asset_id ||
+        !uploadResult.public_id ||
+        uploadResult.resource_type !== "image"
+      ) {
+        throw new Error("Invalid Cloudinary response.");
+      }
+
+      await confirmMediaUpload({
+        assetId: uploadResult.asset_id,
+        publicId: uploadResult.public_id,
+        resourceType: "image",
+        folder: signature.folder,
+      }).unwrap();
+
+      toast.success("Edited image saved as a new asset.");
+      setIsImageEditorOpen(false);
+      setSelectedMedia(null);
+
+      try {
+        await refetch();
+      } catch {
+        toast.error("Image saved, but the library could not refresh.");
+      }
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
+      throw error;
+    }
+  }
   async function handleSync() {
     try {
       const result = await syncMedia().unwrap();
@@ -428,10 +548,36 @@ export default function MediaPageContent() {
         </>
       )}
 
-      <MediaPreviewModal
-        media={selectedMedia}
-        onClose={() => setSelectedMedia(null)}
-      />
+      {selectedMedia && (
+        <MediaPreviewModal
+          key={selectedMedia._id}
+          media={selectedMedia}
+          onClose={() => setSelectedMedia(null)}
+          onSaveMetadata={handleSaveMetadata}
+          isSavingMetadata={isSavingMetadata}
+          onEditImage={() => setIsImageEditorOpen(true)}
+          usage={mediaUsage}
+          isLoadingUsage={isLoadingUsage}
+          isFetchingUsage={isFetchingUsage}
+          isUsageError={isUsageError}
+          usageErrorMessage={isUsageError ? getErrorMessage(usageError) : ""}
+          onRetryUsage={() => {
+            void refetchUsage();
+          }}
+          onDeleteMedia={handleDeleteMedia}
+          isDeletingMedia={isDeletingMedia}
+        />
+      )}
+
+      {isImageEditorOpen && selectedMedia?.resourceType === "image" && (
+        <ImageEditorModal
+          imageUrl={selectedMedia.secureUrl}
+          originalFilename={selectedMedia.originalFilename}
+          isSaving={isUploading}
+          onClose={() => setIsImageEditorOpen(false)}
+          onSave={handleSaveEditedImage}
+        />
+      )}
     </section>
   );
 }

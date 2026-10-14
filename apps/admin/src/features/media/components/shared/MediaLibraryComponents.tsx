@@ -1,10 +1,13 @@
 "use client";
-
+import { useState } from "react";
 import type { ChangeEvent, FormEvent, RefObject } from "react";
 
 import type { MediaItem, MediaResourceType } from "../../types/media.types";
-
-import type { MediaSortBy, MediaSortOrder } from "../../api/mediaApi";
+import type {
+  MediaSortBy,
+  MediaSortOrder,
+  MediaUsageResponse,
+} from "../../api/mediaApi";
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -498,19 +501,134 @@ export function MediaPagination({
 }
 
 interface MediaPreviewModalProps {
-  media: MediaItem | null;
+  media: MediaItem;
   onClose: () => void;
+  onSaveMetadata: (
+    mediaId: string,
+    input: {
+      displayName: string;
+      altText: string;
+      tags: string[];
+    },
+  ) => Promise<void>;
+  isSavingMetadata: boolean;
+  onEditImage: () => void;
+
+  usage?: MediaUsageResponse;
+  isLoadingUsage: boolean;
+  isFetchingUsage: boolean;
+  isUsageError: boolean;
+  usageErrorMessage: string;
+  onRetryUsage: () => void;
+
+  onDeleteMedia: (mediaId: string) => Promise<void>;
+  isDeletingMedia: boolean;
 }
 
-export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
-  if (!media) return null;
+export function MediaPreviewModal({
+  media,
+  onClose,
+  onSaveMetadata,
+  isSavingMetadata,
+  onEditImage,
+  usage,
+  isLoadingUsage,
+  isFetchingUsage,
+  isUsageError,
+  usageErrorMessage,
+  onRetryUsage,
+  onDeleteMedia,
+  isDeletingMedia,
+}: MediaPreviewModalProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [displayName, setDisplayName] = useState(media.displayName ?? "");
+  const [altText, setAltText] = useState(media.altText ?? "");
+  const [tagsInput, setTagsInput] = useState(media.tags?.join(", ") ?? "");
+  const [saveError, setSaveError] = useState("");
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  const isCheckingUsage = isLoadingUsage || isFetchingUsage;
+
+  const canDeleteMedia =
+    Boolean(usage) &&
+    !isCheckingUsage &&
+    !isUsageError &&
+    usage?.usageCount === 0 &&
+    !isDeletingMedia;
+
+  async function handleDelete() {
+    setDeleteError("");
+
+    if (!canDeleteMedia) {
+      setDeleteError(
+        "Deletion is unavailable until the usage check succeeds and confirms that this asset is unused.",
+      );
+      return;
+    }
+
+    try {
+      await onDeleteMedia(media._id);
+    } catch (error: unknown) {
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Could not delete this media asset.",
+      );
+    }
+  }
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaveError("");
+
+    if (displayName.length > 150 || altText.length > 500) {
+      setSaveError(
+        "Display name must be at most 150 characters and alt text at most 500 characters.",
+      );
+      return;
+    }
+
+    const tags = [
+      ...new Set(
+        tagsInput
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+      ),
+    ];
+
+    if (tags.length > 30 || tags.some((tag) => tag.length > 50)) {
+      setSaveError(
+        "Use at most 30 tags, with each tag no longer than 50 characters.",
+      );
+      return;
+    }
+
+    try {
+      await onSaveMetadata(media._id, {
+        displayName: displayName.trim(),
+        altText: altText.trim(),
+        tags,
+      });
+
+      setIsEditing(false);
+    } catch (error: unknown) {
+      setSaveError(
+        error instanceof Error
+          ? error.message
+          : "Could not save media metadata.",
+      );
+    }
+  }
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4"
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !isSavingMetadata) {
+          onClose();
+        }
       }}
     >
       <section
@@ -527,8 +645,9 @@ export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
           <button
             type="button"
             onClick={onClose}
+            disabled={isSavingMetadata}
             aria-label="Close media details"
-            className="rounded-lg px-3 py-1.5 text-xl text-slate-500 hover:bg-slate-100"
+            className="rounded-lg px-3 py-1.5 text-xl text-slate-500 hover:bg-slate-100 disabled:opacity-50"
           >
             ×
           </button>
@@ -561,78 +680,100 @@ export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
             )}
           </div>
 
-          <dl className="space-y-4 text-sm">
-            <div>
-              <dt className="text-slate-500">Filename</dt>
-              <dd className="mt-1 break-words font-medium text-slate-900">
-                {media.displayName || media.originalFilename || "Untitled"}
-              </dd>
-            </div>
-
-            <div>
-              <dt className="text-slate-500">Public ID</dt>
-              <dd className="mt-1 break-all font-mono text-xs text-slate-700">
-                {media.publicId}
-              </dd>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-4">
+            <dl className="space-y-3 text-sm">
               <div>
-                <dt className="text-slate-500">Format</dt>
-                <dd className="mt-1 font-medium uppercase text-slate-900">
-                  {media.format}
+                <dt className="text-slate-500">Display name</dt>
+                <dd className="mt-1 break-words font-medium text-slate-900">
+                  {media.displayName || media.originalFilename || "Untitled"}
                 </dd>
               </div>
 
               <div>
-                <dt className="text-slate-500">Size</dt>
+                <dt className="text-slate-500">Public ID</dt>
+                <dd className="mt-1 break-all font-mono text-xs text-slate-700">
+                  {media.publicId}
+                </dd>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <dt className="text-slate-500">Format</dt>
+                  <dd className="mt-1 font-medium uppercase text-slate-900">
+                    {media.format}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-slate-500">Size</dt>
+                  <dd className="mt-1 font-medium text-slate-900">
+                    {formatBytes(media.bytes)}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-slate-500">Dimensions</dt>
+                  <dd className="mt-1 font-medium text-slate-900">
+                    {media.width && media.height
+                      ? `${media.width} × ${media.height}`
+                      : "Not available"}
+                  </dd>
+                </div>
+
+                <div>
+                  <dt className="text-slate-500">Type</dt>
+                  <dd className="mt-1 font-medium capitalize text-slate-900">
+                    {media.resourceType}
+                  </dd>
+                </div>
+              </div>
+
+              <div>
+                <dt className="text-slate-500">Folder</dt>
                 <dd className="mt-1 font-medium text-slate-900">
-                  {formatBytes(media.bytes)}
+                  {media.folder}
                 </dd>
               </div>
 
               <div>
-                <dt className="text-slate-500">Dimensions</dt>
+                <dt className="text-slate-500">Uploaded</dt>
                 <dd className="mt-1 font-medium text-slate-900">
-                  {media.width && media.height
-                    ? `${media.width} × ${media.height}`
-                    : "Not available"}
+                  {formatDate(media.createdAt)}
                 </dd>
               </div>
+            </dl>
 
-              <div>
-                <dt className="text-slate-500">Type</dt>
-                <dd className="mt-1 font-medium capitalize text-slate-900">
-                  {media.resourceType}
-                </dd>
-              </div>
-            </div>
+            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setIsEditing((value) => !value)}
+                disabled={isSavingMetadata}
+                className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              >
+                {isEditing ? "Cancel editing" : "Edit Metadata"}
+              </button>
 
-            <div>
-              <dt className="text-slate-500">Folder</dt>
-              <dd className="mt-1 font-medium text-slate-900">
-                {media.folder}
-              </dd>
-            </div>
+              {media.resourceType === "image" && (
+                <button
+                  type="button"
+                  onClick={onEditImage}
+                  disabled={isSavingMetadata}
+                  className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-50"
+                >
+                  Edit Image
+                </button>
+              )}
 
-            <div>
-              <dt className="text-slate-500">Uploaded</dt>
-              <dd className="mt-1 font-medium text-slate-900">
-                {formatDate(media.createdAt)}
-              </dd>
-            </div>
-
-            <div className="flex flex-wrap gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => {
                   void navigator.clipboard
                     .writeText(media.secureUrl)
-                    .then(() => {
-                      // Clipboard feedback is handled by the parent in a future enhancement.
+                    .catch(() => {
+                      setSaveError("Could not copy the URL to clipboard.");
                     });
                 }}
-                className="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
               >
                 Copy URL
               </button>
@@ -646,7 +787,246 @@ export function MediaPreviewModal({ media, onClose }: MediaPreviewModalProps) {
                 Open original
               </a>
             </div>
-          </dl>
+            {/* Media usage and safe deletion */}
+            <section
+              aria-labelledby="media-usage-title"
+              className="space-y-3 rounded-xl border border-slate-200 p-4"
+            >
+              <div>
+                <h3
+                  id="media-usage-title"
+                  className="font-semibold text-slate-900"
+                >
+                  Usage & deletion
+                </h3>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  Check whether this asset is referenced by a project thumbnail
+                  before deleting it.
+                </p>
+              </div>
+
+              {isCheckingUsage && (
+                <p role="status" className="text-sm text-slate-500">
+                  Checking media usage...
+                </p>
+              )}
+
+              {isUsageError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 p-3"
+                >
+                  <p className="text-sm text-red-700">
+                    {usageErrorMessage ||
+                      "Could not verify media usage. Deletion is disabled for safety."}
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={onRetryUsage}
+                    disabled={isCheckingUsage || isDeletingMedia}
+                    className="mt-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                  >
+                    Retry usage check
+                  </button>
+                </div>
+              )}
+
+              {!isCheckingUsage && !isUsageError && usage && (
+                <>
+                  <p className="text-sm text-slate-700">
+                    Usage count:{" "}
+                    <span className="font-semibold">{usage.usageCount}</span>
+                  </p>
+
+                  {usage.usageCount > 0 ? (
+                    <div
+                      role="status"
+                      className="rounded-lg border border-amber-200 bg-amber-50 p-3"
+                    >
+                      <p className="text-sm font-semibold text-amber-900">
+                        This asset is currently in use.
+                      </p>
+
+                      <p className="mt-1 text-xs text-amber-800">
+                        Remove or replace its references before deleting this
+                        asset.
+                      </p>
+
+                      <ul className="mt-3 space-y-2">
+                        {usage.usages.map((item) => (
+                          <li
+                            key={`${item.type}-${item.id}`}
+                            className="rounded-lg border border-amber-100 bg-white p-3"
+                          >
+                            <p className="text-sm font-medium text-slate-900">
+                              {item.title || "Untitled project"}
+                            </p>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                              Reference: {item.type}
+                            </p>
+
+                            <p className="mt-1 break-all text-xs text-slate-500">
+                              Slug: {item.slug || "Not available"}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+                      No project thumbnail references were found. You can
+                      proceed with deletion.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {!isConfirmingDelete ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteError("");
+                    setIsConfirmingDelete(true);
+                  }}
+                  disabled={!canDeleteMedia || isSavingMetadata || isEditing}
+                  className="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Delete media
+                </button>
+              ) : (
+                <div className="space-y-3 rounded-lg border border-red-200 bg-red-50 p-3">
+                  <p className="text-sm font-semibold text-red-900">
+                    Permanently delete this media asset?
+                  </p>
+
+                  <p className="text-xs text-red-800">
+                    This action cannot be undone. The original Cloudinary asset
+                    will also be deleted if the server confirms the operation.
+                  </p>
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsConfirmingDelete(false);
+                        setDeleteError("");
+                      }}
+                      disabled={isDeletingMedia}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleDelete()}
+                      disabled={!canDeleteMedia}
+                      className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isDeletingMedia ? "Deleting..." : "Confirm deletion"}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {deleteError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {deleteError}
+                </p>
+              )}
+            </section>
+
+            {isEditing && (
+              <form
+                onSubmit={handleSave}
+                className="space-y-4 border-t border-slate-100 pt-4"
+              >
+                <div>
+                  <label
+                    htmlFor="media-display-name"
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                  >
+                    Display name
+                  </label>
+
+                  <input
+                    id="media-display-name"
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    maxLength={150}
+                    disabled={isSavingMetadata}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50"
+                  />
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    {displayName.length}/150 characters
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="media-alt-text"
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                  >
+                    Alt text
+                  </label>
+
+                  <textarea
+                    id="media-alt-text"
+                    value={altText}
+                    onChange={(event) => setAltText(event.target.value)}
+                    maxLength={500}
+                    rows={3}
+                    disabled={isSavingMetadata}
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50"
+                  />
+
+                  <p className="mt-1 text-xs text-slate-400">
+                    {altText.length}/500 characters
+                  </p>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="media-tags"
+                    className="mb-1 block text-sm font-medium text-slate-700"
+                  >
+                    Tags
+                  </label>
+
+                  <input
+                    id="media-tags"
+                    value={tagsInput}
+                    onChange={(event) => setTagsInput(event.target.value)}
+                    disabled={isSavingMetadata}
+                    placeholder="project, website, banner"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50"
+                  />
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    Separate tags with commas. Maximum 30 tags.
+                  </p>
+                </div>
+
+                {saveError && (
+                  <p role="alert" className="text-sm text-red-600">
+                    {saveError}
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isSavingMetadata}
+                  className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSavingMetadata ? "Saving metadata..." : "Save Metadata"}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       </section>
     </div>

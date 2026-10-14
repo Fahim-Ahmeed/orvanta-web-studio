@@ -9,15 +9,18 @@ import {
   createUploadSignature,
   confirmMediaUpload,
   syncCloudinaryMedia,
+  updateMediaMetadata,
+  getMediaUsage,
+  deleteMedia,
   MediaServiceError,
   DEFAULT_MEDIA_FOLDER,
 } from "../services/media.service";
-
 import {
   validateUploadSignature,
   validateConfirmUpload,
   validateMediaList,
-} from "../validators/media.validator";
+  validateUpdateMediaMetadata,
+} from "../validators/media.validator"
 
 import { Media } from "../models/media.model";
 
@@ -30,6 +33,9 @@ function handleMediaError(
     res.status(error.statusCode).json({
       success: false,
       message: error.message,
+      ...(error.details !== undefined
+        ? { details: error.details }
+        : {}),
     });
     return;
   }
@@ -250,6 +256,99 @@ export async function syncCloudinaryMediaController(
       success: true,
       message: "Cloudinary media sync completed.",
       synced: result.synced,
+    });
+  } catch (error) {
+    handleMediaError(error, next, res);
+  }
+}
+
+export async function updateMediaMetadataController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const validation = validateUpdateMediaMetadata(req.body);
+
+  if (!validation.success || !validation.data) {
+    res.status(400).json({
+      success: false,
+      message: validation.message,
+    });
+    return;
+  }
+
+  try {
+  const mediaId = req.params.mediaId;
+
+if (typeof mediaId !== "string") {
+  res.status(400).json({
+    success: false,
+    message: "Invalid media ID.",
+  });
+  return;
+}
+
+const media = await updateMediaMetadata(
+  mediaId,
+  validation.data,
+);
+    res.status(200).json({
+      success: true,
+      message: "Media metadata updated successfully.",
+      media,
+    });
+  } catch (error) {
+    handleMediaError(error, next, res);
+  }
+}
+export async function getMediaUsageController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const mediaId = req.params.mediaId;
+
+  if (typeof mediaId !== "string") {
+    res.status(400).json({
+      success: false,
+      message: "Invalid media ID.",
+    });
+    return;
+  }
+
+  try {
+    const usage = await getMediaUsage(mediaId);
+
+    res.status(200).json({
+      success: true,
+      ...usage,
+    });
+  } catch (error) {
+    handleMediaError(error, next, res);
+  }
+}
+
+export async function deleteMediaController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const mediaId = req.params.mediaId;
+
+  if (typeof mediaId !== "string") {
+    res.status(400).json({
+      success: false,
+      message: "Invalid media ID.",
+    });
+    return;
+  }
+
+  try {
+    const result = await deleteMedia(mediaId);
+
+    res.status(200).json({
+      success: true,
+      ...result,
     });
   } catch (error) {
     handleMediaError(error, next, res);

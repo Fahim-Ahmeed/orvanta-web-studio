@@ -6,6 +6,9 @@ import {
   confirmMediaUploadController,
   getMediaController,
   syncCloudinaryMediaController,
+  updateMediaMetadataController,
+  getMediaUsageController,
+  deleteMediaController,
 } from "../controllers/media.controller";
 
 import {
@@ -38,6 +41,25 @@ router.post(
   "/sync",
   verifyRequestOrigin,
   syncCloudinaryMediaController,
+);
+// Update editable metadata for an existing media asset.
+router.patch(
+  "/:mediaId/metadata",
+  verifyRequestOrigin,
+  updateMediaMetadataController,
+);
+
+// Check whether an asset is used by project content.
+router.get(
+  "/:mediaId/usage",
+  getMediaUsageController,
+);
+
+// Delete an unused media asset safely.
+router.delete(
+  "/:mediaId",
+  verifyRequestOrigin,
+  deleteMediaController,
 );
 // List media with pagination, search and filters.
 router.get("/", getMediaController);

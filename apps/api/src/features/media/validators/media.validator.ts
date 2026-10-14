@@ -341,3 +341,69 @@ export function validateMediaList(
     },
   };
 }
+
+export interface UpdateMediaMetadataInput {
+  displayName: string;
+  altText: string;
+  tags: string[];
+}
+
+export function validateUpdateMediaMetadata(
+  input: unknown,
+): ValidationResult<UpdateMediaMetadataInput> {
+  if (!isRecord(input)) {
+    return {
+      success: false,
+      message: "A valid media metadata request is required.",
+    };
+  }
+
+  const allowed = new Set(["displayName", "altText", "tags"]);
+
+  if (Object.keys(input).some((key) => !allowed.has(key))) {
+    return {
+      success: false,
+      message: "The request contains unsupported fields.",
+    };
+  }
+
+  const displayName = input.displayName;
+  const altText = input.altText;
+  const tags = input.tags;
+
+  if (
+    typeof displayName !== "string" ||
+    displayName.length > 150 ||
+    typeof altText !== "string" ||
+    altText.length > 500 ||
+    !Array.isArray(tags) ||
+    tags.length > 30 ||
+    !tags.every(
+      (tag) =>
+        typeof tag === "string" &&
+        tag.trim().length > 0 &&
+        tag.trim().length <= 50,
+    )
+  ) {
+    return {
+      success: false,
+      message:
+        "Invalid metadata. Display name must be at most 150 characters, alt text at most 500 characters, and tags must contain at most 30 non-empty values of up to 50 characters each.",
+    };
+  }
+
+  const normalizedTags = [
+    ...new Set(
+      tags.map((tag: string) => tag.trim()),
+    ),
+  ];
+
+  return {
+    success: true,
+    data: {
+      displayName: displayName.trim(),
+      altText: altText.trim(),
+      tags: normalizedTags,
+    },
+  };
+}

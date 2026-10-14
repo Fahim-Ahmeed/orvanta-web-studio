@@ -2,7 +2,8 @@
 import { cloudinary } from "../../../config/cloudinary";
 import { env } from "../../../config/env";
 import { Media } from "../models/media.model";
-
+import type { UpdateMediaMetadataInput } from "../validators/media.validator";
+import { Project } from "../../projects/models/project.model";
 export const DEFAULT_MEDIA_FOLDER = "orvanta";
 
 type MediaResourceType = "image" | "video" | "raw";
@@ -26,6 +27,7 @@ export class MediaServiceError extends Error {
   constructor(
     message: string,
     public readonly statusCode: number,
+    public readonly details?: unknown,
   ) {
     super(message);
     this.name = "MediaServiceError";
@@ -318,4 +320,140 @@ export async function syncCloudinaryMedia() {
   }
 
   return { synced };
+}
+
+
+export async function updateMediaMetadata(
+  mediaId: string,
+  input: UpdateMediaMetadataInput,
+) {
+  if (!/^[a-f\d]{24}$/i.test(mediaId)) {
+    throw new MediaServiceError("Invalid media ID.", 400);
+  }
+
+  const media = await Media.findOneAndUpdate(
+    {
+      _id: mediaId,
+      folder: {
+        $regex: /^orvanta(?:\/|$)/,
+      },
+    },
+    {
+      $set: {
+        displayName: input.displayName,
+        altText: input.altText,
+        tags: input.tags,
+      },
+    },
+    {
+      new: true,
+      runValidators: true,
+    },
+  ).exec();
+
+  if (!media) {
+    throw new MediaServiceError(
+      "Media asset was not found.",
+      404,
+    );
+  }
+
+  return media;
+}
+export async function getMediaUsage(mediaId: string) {
+  if (!/^[a-f\d]{24}$/i.test(mediaId)) {
+    throw new MediaServiceError("Invalid media ID.", 400);
+  }
+
+  const media = await Media.findOne({
+    _id: mediaId,
+    folder: {
+      $regex: /^orvanta(?:\/|$)/,
+    },
+  }).exec();
+
+  if (!media) {
+    throw new MediaServiceError("Media asset was not found.", 404);
+  }
+
+  const projects = await Project.find({
+    thumbnailUrl: media.secureUrl,
+  })
+    .select("_id title slug")
+    .lean()
+    .exec();
+
+  const usages = projects.map((project) => ({
+    type: "project-thumbnail",
+    id: String(project._id),
+    title: project.title,
+    slug: project.slug,
+  }));
+
+  return {
+    mediaId: String(media._id),
+    usageCount: usages.length,
+    usages,
+  };
+}
+
+export async function deleteMedia(mediaId: string) {
+  if (!/^[a-f\d]{24}$/i.test(mediaId)) {
+    throw new MediaServiceError("Invalid media ID.", 400);
+  }
+
+  const media = await Media.findOne({
+    _id: mediaId,
+    folder: {
+      $regex: /^orvanta(?:\/|$)/,
+    },
+  }).exec();
+
+  if (!media) {
+    throw new MediaServiceError("Media asset was not found.", 404);
+  }
+
+  const usage = await getMediaUsage(mediaId);
+
+  if (usage.usageCount > 0) {
+    throw new MediaServiceError(
+      "This media asset is currently used by project content and cannot be deleted.",
+      409,
+      usage,
+    );
+  }
+
+  let deletionResult: { result?: string };
+
+  try {
+    deletionResult = await cloudinary.uploader.destroy(
+      media.publicId,
+      {
+        resource_type: media.resourceType,
+        invalidate: true,
+      },
+    );
+  } catch {
+    throw new MediaServiceError(
+      "Cloudinary deletion failed. The database record was retained.",
+      502,
+    );
+  }
+
+  if (
+    deletionResult.result !== "ok" &&
+    deletionResult.result !== "not found"
+  ) {
+    throw new MediaServiceError(
+      "Cloudinary did not confirm deletion. The database record was retained.",
+      502,
+    );
+  }
+
+  await Media.deleteOne({ _id: media._id }).exec();
+
+  return {
+    mediaId: String(media._id),
+    message: "Media asset deleted successfully.",
+  };
 }
