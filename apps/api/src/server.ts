@@ -7,7 +7,7 @@ import { env } from "./config/env";
 import { connectDatabase } from "./config/database";
 import authRoutes from "./features/authentication/routes/auth.routes";
 import projectRoutes from "./features/projects/routes/project.routes";
-
+import mediaRoutes from "./features/media/routes/media.routes";
 const app = express();
 
 app.disable("x-powered-by");
@@ -72,7 +72,7 @@ app.get("/api/health", async (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
-
+app.use("/api/media", mediaRoutes);
 app.use(errorMiddleware);
 
 async function startServer(): Promise<void> {

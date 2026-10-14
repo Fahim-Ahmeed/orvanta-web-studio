@@ -14,7 +14,7 @@ export const baseApi = createApi({
     credentials: "include",
   }),
 
-  tagTypes: ["Auth", "Projects"],
+  tagTypes: ["Auth", "Projects", "Media"],
 
   endpoints: () => ({}),
 });
