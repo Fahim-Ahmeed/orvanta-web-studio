@@ -164,45 +164,80 @@ export class PageService {
     }
   }
 
-  async publish(id: string) {
-    if (!mongoose.isValidObjectId(id)) {
-      throw new PageServiceError("Invalid page ID.", 400);
-    }
-
-    const page = await Page.findById(id);
-
-    if (!page) {
-      throw new PageServiceError("Page not found.", 404);
-    }
-
-    const validated = validateOrThrow(
-      {
-        title: page.title,
-        slug: page.slug,
-        status: "published",
-        sections: page.draftSections,
-      },
-      { mode: "publish" },
-    );
-
-    const nextVersion = (page.publishedSnapshot?.version ?? 0) + 1;
-    const publishedAt = new Date();
-
-    page.status = "published";
-    page.publishedSnapshot = {
-      sections: validated.sections,
-      version: nextVersion,
-      publishedAt,
-    };
-    page.publishedAt = publishedAt;
-
-    try {
-      await page.save();
-      return page;
-    } catch (error) {
-      normalizeDatabaseError(error);
-    }
+  
+async publish(id: string) {
+  if (!mongoose.isValidObjectId(id)) {
+    throw new PageServiceError("Invalid page ID.", 400);
   }
+
+  const page = await Page.findById(id);
+
+  if (!page) {
+    throw new PageServiceError("Page not found.", 404);
+  }
+
+  const draftSections = page.draftSections.map(
+  (section: {
+    toObject: (options?: {
+      depopulate?: boolean;
+      versionKey?: boolean;
+    }) => {
+      id: string;
+      type: string;
+      enabled: boolean;
+      displayOrder: number;
+      variant: string;
+      animationPreset: string;
+      settings: Record<string, unknown>;
+    };
+  }) =>{
+    const plainSection = section.toObject({
+      depopulate: true,
+      versionKey: false,
+    });
+
+    return {
+      id: plainSection.id,
+      type: plainSection.type,
+      enabled: plainSection.enabled,
+      displayOrder: plainSection.displayOrder,
+      variant: plainSection.variant,
+      animationPreset: plainSection.animationPreset,
+      settings: plainSection.settings,
+    };
+  });
+
+  const validated = validateOrThrow(
+    {
+      title: page.title,
+      slug: page.slug,
+      status: "published",
+      sections: draftSections,
+    },
+    { mode: "publish" },
+  );
+
+  const nextVersion = (page.publishedSnapshot?.version ?? 0) + 1;
+  const publishedAt = new Date();
+
+  page.status = "published";
+  page.publishedSnapshot = {
+    title: validated.title,
+    slug: validated.slug,
+    sections: validated.sections,
+    version: nextVersion,
+    publishedAt,
+  };
+  page.publishedAt = publishedAt;
+
+  try {
+    await page.save();
+    return page;
+  } catch (error) {
+    normalizeDatabaseError(error);
+  }
+}
+
 
   async unpublish(id: string) {
     if (!mongoose.isValidObjectId(id)) {
@@ -225,28 +260,28 @@ export class PageService {
   }
 
   async getPublishedBySlug(slug: string) {
-    const normalizedSlug = slug.trim().toLowerCase();
+  const normalizedSlug = slug.trim().toLowerCase();
 
-    const page = await Page.findOne({
-      slug: normalizedSlug,
-      status: "published",
-      publishedSnapshot: { $ne: null },
-    })
-      .select("title slug publishedSnapshot publishedAt")
-      .lean();
+  const page = await Page.findOne({
+    "publishedSnapshot.slug": normalizedSlug,
+    status: "published",
+    publishedSnapshot: { $ne: null },
+  })
+    .select("publishedSnapshot")
+    .lean();
 
-    if (!page || !page.publishedSnapshot) {
-      throw new PageServiceError("Published page not found.", 404);
-    }
-
-    return {
-      title: page.title,
-      slug: page.slug,
-      sections: page.publishedSnapshot.sections,
-      version: page.publishedSnapshot.version,
-      publishedAt: page.publishedSnapshot.publishedAt,
-    };
+  if (!page?.publishedSnapshot) {
+    throw new PageServiceError("Published page not found.", 404);
   }
+
+  return {
+    title: page.publishedSnapshot.title,
+    slug: page.publishedSnapshot.slug,
+    sections: page.publishedSnapshot.sections,
+    version: page.publishedSnapshot.version,
+    publishedAt: page.publishedSnapshot.publishedAt,
+  };
+    }
 }
 
 export const pageService = new PageService();

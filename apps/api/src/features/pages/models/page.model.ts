@@ -54,6 +54,20 @@ const pageSectionSchema = new Schema(
 
 const publishedSnapshotSchema = new Schema(
   {
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 150,
+    },
+    slug: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+      maxlength: 100,
+      match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    },
     sections: {
       type: [pageSectionSchema],
       required: true,
@@ -74,7 +88,6 @@ const publishedSnapshotSchema = new Schema(
     id: false,
   },
 );
-
 const pageSchema = new Schema(
   {
     title: {
@@ -119,6 +132,15 @@ const pageSchema = new Schema(
 
 pageSchema.index({ slug: 1 }, { unique: true });
 pageSchema.index({ status: 1, updatedAt: -1 });
+pageSchema.index(
+  { "publishedSnapshot.slug": 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      "publishedSnapshot.slug": { $type: "string" },
+    },
+  },
+);
 
 export type PageSectionDocument = {
   id: string;
@@ -131,6 +153,8 @@ export type PageSectionDocument = {
 };
 
 export type PublishedPageSnapshot = {
+  title: string;
+  slug: string;
   sections: PageSectionDocument[];
   version: number;
   publishedAt: Date;

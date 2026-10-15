@@ -182,16 +182,17 @@ export function validatePageSection(
     };
   }
 
-  if (
-    Object.keys(input).some(
-      (key) => !SECTION_FIELDS.has(key),
-    )
-  ) {
-    return {
-      success: false,
-      message: "The section contains unsupported fields.",
-    };
-  }
+ const unsupportedFields = Object.keys(input).filter(
+  (key) => !SECTION_FIELDS.has(key),
+);
+
+if (unsupportedFields.length > 0) {
+  return {
+    success: false,
+    message:
+      `The section contains unsupported fields: ${unsupportedFields.join(", ")}.`,
+  };
+}
 
   const { id, type, enabled, displayOrder } = input;
 

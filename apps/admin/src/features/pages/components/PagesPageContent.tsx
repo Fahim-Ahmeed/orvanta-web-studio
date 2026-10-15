@@ -167,13 +167,23 @@ export default function PagesPageContent() {
                     </Link>
 
                     {page.status === "published" ? (
-                      <button
-                        type="button"
-                        onClick={() => handleUnpublish(page)}
-                        className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
-                      >
-                        Unpublish
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handlePublish(page)}
+                          className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+                        >
+                          Publish updates
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleUnpublish(page)}
+                          className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
+                        >
+                          Unpublish
+                        </button>
+                      </>
                     ) : (
                       <button
                         type="button"

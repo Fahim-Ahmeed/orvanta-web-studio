@@ -188,9 +188,9 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
           })),
         },
       }).unwrap();
-
       setSections(uniqueSections);
       toast.success("Draft saved successfully.");
+      router.push("/dashboard/pages");
     } catch {
       toast.error(
         "Could not save the draft. Check the title, slug and sections.",
