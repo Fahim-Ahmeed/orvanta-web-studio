@@ -75,6 +75,11 @@ export const adminNavigation: AdminNavigationGroup[] = [
         href: "/dashboard/testimonials",
         description: "Manage client testimonials, reviews, and ratings",
       },
+       {
+        label: "Work Process",
+        href: "/dashboard/work-process",
+        description: "Manage company work process steps and ordering",
+      },
       {
         label: "Skills",
         href: "/dashboard/skills",
