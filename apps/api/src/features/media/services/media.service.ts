@@ -4,6 +4,7 @@ import { env } from "../../../config/env";
 import { Media } from "../models/media.model";
 import type { UpdateMediaMetadataInput } from "../validators/media.validator";
 import { Project } from "../../projects/models/project.model";
+import { About } from "../../about/models/about.model";
 export const DEFAULT_MEDIA_FOLDER = "orvanta";
 
 type MediaResourceType = "image" | "video" | "raw";
@@ -360,6 +361,7 @@ export async function updateMediaMetadata(
 
   return media;
 }
+
 export async function getMediaUsage(mediaId: string) {
   if (!/^[a-f\d]{24}$/i.test(mediaId)) {
     throw new MediaServiceError("Invalid media ID.", 400);
@@ -373,22 +375,61 @@ export async function getMediaUsage(mediaId: string) {
   }).exec();
 
   if (!media) {
-    throw new MediaServiceError("Media asset was not found.", 404);
+    throw new MediaServiceError(
+      "Media asset was not found.",
+      404,
+    );
   }
 
-  const projects = await Project.find({
-    thumbnailUrl: media.secureUrl,
-  })
-    .select("_id title slug")
-    .lean()
-    .exec();
+  const [projects, aboutProfiles] = await Promise.all([
+    Project.find({
+      thumbnailUrl: media.secureUrl,
+    })
+      .select("_id title slug")
+      .lean()
+      .exec(),
 
-  const usages = projects.map((project) => ({
-    type: "project-thumbnail",
-    id: String(project._id),
-    title: project.title,
-    slug: project.slug,
-  }));
+    About.find({
+      $or: [
+        { logoAssetId: media.assetId },
+        { coverImageAssetId: media.assetId },
+      ],
+    })
+      .select("_id companyName logoAssetId coverImageAssetId")
+      .lean()
+      .exec(),
+  ]);
+
+  const usages = [
+    ...projects.map((project) => ({
+      type: "project-thumbnail",
+      id: String(project._id),
+      title: project.title,
+      slug: project.slug,
+    })),
+
+    ...aboutProfiles.flatMap((profile) => {
+      const profileUsages = [];
+
+      if (profile.logoAssetId === media.assetId) {
+        profileUsages.push({
+          type: "about-logo",
+          id: String(profile._id),
+          title: profile.companyName,
+        });
+      }
+
+      if (profile.coverImageAssetId === media.assetId) {
+        profileUsages.push({
+          type: "about-cover-image",
+          id: String(profile._id),
+          title: profile.companyName,
+        });
+      }
+
+      return profileUsages;
+    }),
+  ];
 
   return {
     mediaId: String(media._id),
@@ -396,6 +437,7 @@ export async function getMediaUsage(mediaId: string) {
     usages,
   };
 }
+
 
 export async function deleteMedia(mediaId: string) {
   if (!/^[a-f\d]{24}$/i.test(mediaId)) {
@@ -416,12 +458,12 @@ export async function deleteMedia(mediaId: string) {
   const usage = await getMediaUsage(mediaId);
 
   if (usage.usageCount > 0) {
-    throw new MediaServiceError(
-      "This media asset is currently used by project content and cannot be deleted.",
-      409,
-      usage,
-    );
-  }
+  throw new MediaServiceError(
+    "This media asset is currently used by content and cannot be deleted.",
+    409,
+    usage,
+  );
+}
 
   let deletionResult: { result?: string };
 

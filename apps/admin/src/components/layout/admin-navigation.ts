@@ -25,6 +25,11 @@ export const adminNavigation: AdminNavigationGroup[] = [
     label: "Business",
     items: [
       {
+  label: "About & Company Profile",
+  href: "/dashboard/about",
+  description: "Manage company profile, mission, vision, and values",
+},
+      {
         label: "Projects",
         href: "/dashboard/projects",
         description: "Manage client projects",
