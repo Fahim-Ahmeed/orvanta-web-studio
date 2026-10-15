@@ -92,6 +92,11 @@ export const adminNavigation: AdminNavigationGroup[] = [
         description: "Manage website pages",
       },
       {
+        label: "Design System",
+        href: "/dashboard/design-system",
+        description: "Manage global typography, colors, spacing, and design settings",
+      },
+      {
         label: "Blog",
         href: "/dashboard/blog",
         description: "Manage articles and posts",

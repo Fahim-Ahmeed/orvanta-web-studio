@@ -18,6 +18,7 @@ import statisticsRoutes from "./features/statistics/routes/statistics.routes";
 import workProcessRoutes from "./features/work-process/routes/work-process.routes";
 import faqRoutes from "./features/faqs/routes/faq.routes";
 import pageRoutes from "./features/pages/routes/page.routes";
+import designSettingsRoutes from "./features/design-settings/routes/design-settings.routes";
 const app = express();
 
 app.disable("x-powered-by");
@@ -93,6 +94,7 @@ app.use("/api/statistics", statisticsRoutes);
 app.use("/api/work-process", workProcessRoutes);
 app.use("/api/faqs", faqRoutes);
 app.use("/api/pages", pageRoutes);
+app.use("/api/design-settings", designSettingsRoutes);
 app.use(errorMiddleware);
 
 async function startServer(): Promise<void> {

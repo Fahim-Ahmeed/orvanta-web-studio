@@ -28,6 +28,7 @@ tagTypes: [
   "WorkProcess",
   "FAQs",
   "Pages",
+  "DesignSettings",
 ],
 
   endpoints: () => ({}),
