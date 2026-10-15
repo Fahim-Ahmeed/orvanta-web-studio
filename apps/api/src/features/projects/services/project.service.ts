@@ -147,3 +147,46 @@ export async function deleteProject(
     );
   }
 }
+
+export async function getPublicProjects(page: number = 1) {
+  const skip = (page - 1) * PROJECTS_PAGE_SIZE;
+
+  const [projects, total] = await Promise.all([
+    Project.find({ status: "published" })
+      .sort({ displayOrder: 1, createdAt: -1 })
+      .skip(skip)
+      .limit(PROJECTS_PAGE_SIZE)
+      .exec(),
+
+    Project.countDocuments({ status: "published" }).exec(),
+  ]);
+
+  return {
+    projects,
+    pagination: createPaginationMeta(
+      page,
+      PROJECTS_PAGE_SIZE,
+      total,
+    ),
+  };
+}
+
+export async function getPublicProjectBySlug(
+  slug: string,
+): Promise<ProjectDocument> {
+  const normalizedSlug = slug.trim().toLowerCase();
+
+  const project = await Project.findOne({
+    slug: normalizedSlug,
+    status: "published",
+  }).exec();
+
+  if (!project) {
+    throw new ProjectServiceError(
+      "Project not found.",
+      404,
+    );
+  }
+
+  return project;
+}

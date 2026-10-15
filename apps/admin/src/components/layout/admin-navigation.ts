@@ -35,6 +35,12 @@ export const adminNavigation: AdminNavigationGroup[] = [
         description: "Manage client projects",
       },
       {
+        label: "Experience",
+        href: "/dashboard/experience",
+        description: "Manage professional experience and employment history",
+      },
+
+      {
         label: "Services",
         href: "/dashboard/services",
         description: "Manage offered services",
@@ -54,6 +60,13 @@ export const adminNavigation: AdminNavigationGroup[] = [
         href: "/dashboard/media",
         description: "Manage uploaded media",
       },
+      
+      {
+        label: "Skills",
+        href: "/dashboard/skills",
+        description: "Manage skills, categories, and proficiency levels",
+      },
+
       {
         label: "Pages",
         href: "/dashboard/pages",

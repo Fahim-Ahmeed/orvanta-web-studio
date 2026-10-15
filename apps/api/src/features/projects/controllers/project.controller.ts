@@ -14,6 +14,8 @@ import {
   PROJECTS_PAGE_SIZE,
   ProjectServiceError,
   updateProject,
+  getPublicProjectBySlug,
+getPublicProjects,
 } from "../services/project.service";
 
 import {
@@ -205,6 +207,64 @@ export async function deleteProjectController(
     res.status(200).json({
       success: true,
       message: "Project deleted successfully.",
+    });
+  } catch (error) {
+    handleControllerError(error, next, res);
+  }
+}
+
+export async function getPublicProjectsController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const page = getPageNumber(req.query.page);
+
+  if (page === null) {
+    res.status(400).json({
+      success: false,
+      message: "Page must be a positive integer.",
+    });
+    return;
+  }
+
+  try {
+    const result = await getPublicProjects(page);
+
+    res.status(200).json({
+      success: true,
+      projects: result.projects,
+      pagination: result.pagination,
+    } satisfies ApiSuccessResponse<{
+      projects: typeof result.projects;
+      pagination: typeof result.pagination;
+    }>);
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getPublicProjectBySlugController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const slug = req.params.slug;
+
+  if (typeof slug !== "string" || slug.trim().length === 0) {
+    res.status(400).json({
+      success: false,
+      message: "A valid project slug is required.",
+    });
+    return;
+  }
+
+  try {
+    const project = await getPublicProjectBySlug(slug);
+
+    res.status(200).json({
+      success: true,
+      project,
     });
   } catch (error) {
     handleControllerError(error, next, res);

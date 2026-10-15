@@ -7,6 +7,8 @@ import {
   getProjectByIdController,
   getProjectsController,
   updateProjectController,
+  getPublicProjectBySlugController,
+getPublicProjectsController,
 } from "../controllers/project.controller";
 
 import { requireAdmin } from "../../authentication/middlewares/require-admin.middleware";
@@ -14,6 +16,9 @@ import { verifyRequestOrigin } from "../../authentication/middlewares/csrf.middl
 
 const router = Router();
 
+// Public read routes: only published projects.
+router.get("/public", getPublicProjectsController);
+router.get("/public/slug/:slug", getPublicProjectBySlugController);
 // All project routes require an authenticated admin.
 router.use(requireAdmin);
 

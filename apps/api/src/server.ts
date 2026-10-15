@@ -9,6 +9,9 @@ import authRoutes from "./features/authentication/routes/auth.routes";
 import projectRoutes from "./features/projects/routes/project.routes";
 import mediaRoutes from "./features/media/routes/media.routes";
 import aboutRoutes from "./features/about/routes/about.routes";
+import skillRoutes from "./features/skills/routes/skill.routes";
+import experienceRoutes from "./features/experience/routes/experience.routes";
+import serviceRoutes from "./features/services/routes/service.routes";
 const app = express();
 
 app.disable("x-powered-by");
@@ -75,6 +78,9 @@ app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/media", mediaRoutes);
 app.use("/api/about", aboutRoutes);
+app.use("/api/skills", skillRoutes);
+app.use("/api/experiences", experienceRoutes);
+app.use("/api/services", serviceRoutes);
 app.use(errorMiddleware);
 
 async function startServer(): Promise<void> {
