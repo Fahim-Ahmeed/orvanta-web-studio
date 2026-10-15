@@ -27,6 +27,7 @@ tagTypes: [
   "Statistics",
   "WorkProcess",
   "FAQs",
+  "Pages",
 ],
 
   endpoints: () => ({}),

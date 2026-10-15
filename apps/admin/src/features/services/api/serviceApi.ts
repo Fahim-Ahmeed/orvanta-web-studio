@@ -23,6 +23,21 @@ export const serviceApi = baseApi.injectEndpoints({
             ]
           : [{ type: "Services" as const, id: "LIST" }],
     }),
+    
+getPublicServices: builder.query<ServicesResponse, number>({
+  query: (page) => `services/public?page=${page}`,
+  providesTags: (result) =>
+    result
+      ? [
+          ...result.services.map(({ _id }) => ({
+            type: "Services" as const,
+            id: _id,
+          })),
+          { type: "Services" as const, id: "PUBLIC_LIST" },
+        ]
+      : [{ type: "Services" as const, id: "PUBLIC_LIST" }],
+}),
+
 
     getServiceById: builder.query<ServiceResponse, string>({
       query: (id) => `services/${id}`,
@@ -71,6 +86,7 @@ export const serviceApi = baseApi.injectEndpoints({
 
 export const {
   useGetServicesQuery,
+  useGetPublicServicesQuery,
   useGetServiceByIdQuery,
   useCreateServiceMutation,
   useUpdateServiceMutation,

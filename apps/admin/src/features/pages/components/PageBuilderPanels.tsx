@@ -1,0 +1,561 @@
+"use client";
+
+import { useState } from "react";
+import { PageBuilderContentSelectors } from "./PageBuilderContentSelectors";
+import { useGetPublicServicesQuery } from "@/features/services/api/serviceApi";
+import type { Service } from "@/features/services/types/service.types";
+
+import type { PageSection } from "../api/pagesApi";
+import {
+  SECTION_OPTIONS,
+  SECTION_VARIANTS,
+  formatLabel,
+} from "./page-builder.config";
+
+interface SidebarProps {
+  title: string;
+  slug: string;
+  onTitleChange: (value: string) => void;
+  onSlugChange: (value: string) => void;
+  onAddSection: (type: PageSection["type"]) => void;
+}
+
+export function PageBuilderSidebar({
+  title,
+  slug,
+  onTitleChange,
+  onSlugChange,
+  onAddSection,
+}: SidebarProps) {
+  return (
+    <aside className="space-y-4 rounded-xl border border-border p-4">
+      <h2 className="font-semibold">Add section</h2>
+
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-1">
+        {SECTION_OPTIONS.map((option) => (
+          <button
+            key={option.type}
+            type="button"
+            onClick={() => onAddSection(option.type)}
+            className="rounded-lg border border-border px-3 py-2 text-left text-sm hover:bg-muted"
+          >
+            <span className="mr-2 text-primary">+</span>
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-3 border-t border-border pt-4">
+        <h2 className="font-semibold">Page settings</h2>
+
+        <div>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            Page title
+          </label>
+          <input
+            value={title}
+            onChange={(event) => onTitleChange(event.target.value)}
+            maxLength={150}
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            URL slug
+          </label>
+          <input
+            value={slug}
+            onChange={(event) => onSlugChange(event.target.value)}
+            maxLength={100}
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+interface PreviewProps {
+  title: string;
+  slug: string;
+  sections: PageSection[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onMove: (sourceId: string, targetId: string) => void;
+}
+
+export function PageBuilderPreview({
+  title,
+  slug,
+  sections,
+  selectedId,
+  onSelect,
+  onMove,
+}: PreviewProps) {
+  return (
+    <main className="min-w-0 space-y-3">
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold">Live preview</h2>
+        <span className="text-xs text-muted-foreground">
+          {sections.length} sections
+        </span>
+      </div>
+
+      <div className="min-h-[600px] overflow-hidden rounded-xl border border-border bg-white text-slate-900">
+        <div className="border-b border-slate-200 px-5 py-4">
+          <span className="text-sm font-bold">{title || "Untitled page"}</span>
+          <span className="ml-3 text-xs text-slate-500">/{slug}</span>
+        </div>
+
+        {sections.length === 0 ? (
+          <div className="flex min-h-[480px] items-center justify-center p-8 text-center">
+            <div>
+              <p className="font-medium">Your page is empty</p>
+              <p className="mt-2 text-sm text-slate-500">
+                Add a section from the left panel to begin.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3 p-3">
+            {sections.map((section, index) => {
+              const heading =
+                typeof section.settings.heading === "string"
+                  ? section.settings.heading
+                  : formatLabel(section.type);
+
+              const description =
+                typeof section.settings.description === "string"
+                  ? section.settings.description
+                  : "";
+
+              const isHero = section.type === "hero";
+
+              return (
+                <section
+                  key={section.id}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    const sourceId = event.dataTransfer.getData("text/plain");
+
+                    if (sourceId) {
+                      onMove(sourceId, section.id);
+                    }
+                  }}
+                  onClick={() => onSelect(section.id)}
+                  className={`cursor-pointer rounded-lg border p-6 transition ${
+                    selectedId === section.id
+                      ? "border-blue-500 ring-2 ring-blue-500/20"
+                      : "border-slate-200 hover:border-slate-400"
+                  } ${!section.enabled ? "opacity-40" : ""} ${
+                    isHero
+                      ? "bg-slate-950 text-white"
+                      : section.type === "cta"
+                        ? "bg-slate-100"
+                        : "bg-white"
+                  }`}
+                >
+                  <div className="mb-4 flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium uppercase tracking-wider opacity-60">
+                      {index + 1}. {formatLabel(section.type)}
+                    </span>
+
+                    <span
+                      draggable
+                      onDragStart={(event) => {
+                        event.stopPropagation();
+                        event.dataTransfer.setData("text/plain", section.id);
+                        event.dataTransfer.effectAllowed = "move";
+                      }}
+                      onClick={(event) => event.stopPropagation()}
+                      className="cursor-grab select-none rounded border border-current/20 px-2 py-1 text-xs opacity-70 active:cursor-grabbing"
+                      title="Drag to reorder"
+                    >
+                      ⠿ Drag
+                    </span>
+                  </div>
+
+                  <h3 className="text-xl font-semibold">
+                    {heading || formatLabel(section.type)}
+                  </h3>
+
+                  {description && (
+                    <p className="mt-3 max-w-xl text-sm opacity-75">
+                      {description}
+                    </p>
+                  )}
+
+                  {section.type === "highlights" &&
+                    Array.isArray(section.settings.items) && (
+                      <ul className="mt-4 list-inside list-disc text-sm">
+                        {(section.settings.items as string[]).map(
+                          (item, itemIndex) => (
+                            <li key={`${item}-${itemIndex}`}>{item}</li>
+                          ),
+                        )}
+                      </ul>
+                    )}
+
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    <span className="rounded-full border border-current/20 px-2 py-1 text-xs">
+                      {section.variant}
+                    </span>
+                    <span className="rounded-full border border-current/20 px-2 py-1 text-xs">
+                      {section.enabled ? "Enabled" : "Disabled"}
+                    </span>
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        This is an editor preview, not the final customer-site renderer.
+      </p>
+    </main>
+  );
+}
+
+interface SettingsProps {
+  section: PageSection | null;
+  onUpdateSection: (id: string, changes: Partial<PageSection>) => void;
+  onUpdateSetting: (key: string, value: unknown) => void;
+  onRemoveSection: (id: string) => void;
+}
+
+export function PageBuilderSettings({
+  section,
+  onUpdateSection,
+  onUpdateSetting,
+  onRemoveSection,
+}: SettingsProps) {
+  if (!section) {
+    return (
+      <aside className="space-y-4 rounded-xl border border-border p-4">
+        <h2 className="font-semibold">Section settings</h2>
+        <p className="text-sm text-muted-foreground">
+          Select a section in the preview to edit its settings.
+        </p>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className="space-y-4 rounded-xl border border-border p-4">
+      <h2 className="font-semibold">Section settings</h2>
+
+      <div>
+        <p className="text-xs text-muted-foreground">Section type</p>
+        <p className="mt-1 font-medium">{formatLabel(section.type)}</p>
+      </div>
+
+      <label className="flex items-center justify-between gap-3 text-sm">
+        <span>Visible on page</span>
+        <input
+          type="checkbox"
+          checked={section.enabled}
+          onChange={(event) =>
+            onUpdateSection(section.id, { enabled: event.target.checked })
+          }
+        />
+      </label>
+
+      <div>
+        <label className="mb-1 block text-xs text-muted-foreground">
+          Layout variant
+        </label>
+        <select
+          value={section.variant}
+          onChange={(event) =>
+            onUpdateSection(section.id, { variant: event.target.value })
+          }
+          className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+        >
+          {SECTION_VARIANTS[section.type].map((variant) => (
+            <option key={variant} value={variant}>
+              {formatLabel(variant)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="mb-1 block text-xs text-muted-foreground">
+          Animation
+        </label>
+        <select
+          value={section.animationPreset}
+          onChange={(event) =>
+            onUpdateSection(section.id, {
+              animationPreset: event.target.value,
+            })
+          }
+          className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+        >
+          {[
+            "none",
+            "fade-up",
+            "fade-in",
+            "stagger",
+            "float",
+            "parallax-subtle",
+          ].map((preset) => (
+            <option key={preset} value={preset}>
+              {formatLabel(preset)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {section.type === "services" && (
+        <ServicesSelector section={section} onUpdateSetting={onUpdateSetting} />
+      )}
+      <PageBuilderContentSelectors
+        section={section}
+        onUpdateSetting={(_sectionId, key, value) =>
+          onUpdateSetting(key, value)
+        }
+      />
+      <div className="space-y-3 border-t border-border pt-4">
+        <h3 className="text-sm font-medium">Content</h3>
+
+        {Object.entries(section.settings).map(([key, value]) => {
+          if (
+            [
+              "serviceIds",
+              "skillIds",
+              "projectIds",
+              "stepIds",
+              "experienceIds",
+              "statisticIds",
+              "clientPartnerIds",
+              "testimonialIds",
+              "faqIds",
+            ].includes(key)
+          ) {
+            return null;
+          }
+
+          if (Array.isArray(value)) {
+            return (
+              <div key={key}>
+                <label className="mb-1 block text-xs text-muted-foreground">
+                  {formatLabel(key)} (one item per line)
+                </label>
+                <textarea
+                  value={value
+                    .filter((item): item is string => typeof item === "string")
+                    .join("\n")}
+                  onChange={(event) =>
+                    onUpdateSetting(
+                      key,
+                      event.target.value
+                        .split("\n")
+                        .map((item) => item.trim())
+                        .filter(Boolean),
+                    )
+                  }
+                  rows={3}
+                  className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+                />
+              </div>
+            );
+          }
+
+          if (typeof value === "boolean") {
+            return (
+              <label
+                key={key}
+                className="flex items-center justify-between gap-3 text-sm"
+              >
+                <span>{formatLabel(key)}</span>
+                <input
+                  type="checkbox"
+                  checked={value}
+                  onChange={(event) =>
+                    onUpdateSetting(key, event.target.checked)
+                  }
+                />
+              </label>
+            );
+          }
+
+          if (typeof value === "number") {
+            return (
+              <div key={key}>
+                <label className="mb-1 block text-xs text-muted-foreground">
+                  {formatLabel(key)}
+                </label>
+                <input
+                  type="number"
+                  value={value}
+                  onChange={(event) =>
+                    onUpdateSetting(key, Number(event.target.value))
+                  }
+                  className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+                />
+              </div>
+            );
+          }
+
+          if (typeof value === "string") {
+            const isLongText =
+              key.toLowerCase().includes("description") ||
+              key.toLowerCase().includes("content");
+
+            return (
+              <div key={key}>
+                <label className="mb-1 block text-xs text-muted-foreground">
+                  {formatLabel(key)}
+                </label>
+                {isLongText ? (
+                  <textarea
+                    value={value}
+                    onChange={(event) =>
+                      onUpdateSetting(key, event.target.value)
+                    }
+                    rows={4}
+                    className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+                  />
+                ) : (
+                  <input
+                    value={value}
+                    onChange={(event) =>
+                      onUpdateSetting(key, event.target.value)
+                    }
+                    className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+                  />
+                )}
+              </div>
+            );
+          }
+
+          return null;
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => onRemoveSection(section.id)}
+        className="w-full rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive hover:bg-destructive/5"
+      >
+        Remove section
+      </button>
+    </aside>
+  );
+}
+
+function ServicesSelector({
+  section,
+  onUpdateSetting,
+}: {
+  section: PageSection;
+  onUpdateSetting: (key: string, value: unknown) => void;
+}) {
+  const [page, setPage] = useState(1);
+
+  const { data, isLoading, isError } = useGetPublicServicesQuery(page);
+
+  const selectedIds = Array.isArray(section.settings.serviceIds)
+    ? (section.settings.serviceIds as string[])
+    : [];
+
+  function toggleService(serviceId: string, checked: boolean) {
+    const nextIds = checked
+      ? [...new Set([...selectedIds, serviceId])]
+      : selectedIds.filter((id) => id !== serviceId);
+
+    onUpdateSetting("serviceIds", nextIds);
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border p-3">
+      <div>
+        <h3 className="text-sm font-medium">Select published services</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Choose services managed in the Services module.
+        </p>
+      </div>
+
+      {isLoading && (
+        <p className="text-sm text-muted-foreground">Loading services...</p>
+      )}
+
+      {isError && (
+        <p className="text-sm text-destructive">
+          Could not load published services.
+        </p>
+      )}
+
+      {!isLoading && !isError && data?.services.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          No published services found.
+        </p>
+      )}
+
+      <div className="max-h-64 space-y-2 overflow-y-auto">
+        {data?.services.map((service: Service) => (
+          <label
+            key={service._id}
+            className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-2"
+          >
+            <input
+              type="checkbox"
+              checked={selectedIds.includes(service._id)}
+              onChange={(event) =>
+                toggleService(service._id, event.target.checked)
+              }
+              className="mt-1"
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{service.title}</span>
+              <span className="block text-xs text-muted-foreground">
+                {service.slug}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+
+      {data?.pagination && (
+        <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => current - 1)}
+            className="rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-40"
+          >
+            Previous
+          </button>
+
+          <span className="text-xs text-muted-foreground">
+            Page {data.pagination.page} of{" "}
+            {Math.max(1, data.pagination.totalPages)}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= data.pagination.totalPages}
+            onClick={() => setPage((current) => current + 1)}
+            className="rounded-md border border-border px-3 py-1.5 text-xs disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      )}
+
+      <p className="text-xs text-muted-foreground">
+        Selected: {selectedIds.length}
+      </p>
+    </div>
+  );
+}

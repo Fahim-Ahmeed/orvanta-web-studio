@@ -1,0 +1,252 @@
+
+import mongoose from "mongoose";
+
+import Page from "../models/page.model";
+import {
+  validatePage,
+  type ValidatedPage,
+  type PageValidationOptions,
+} from "../validators/page.validator";
+
+export class PageServiceError extends Error {
+  constructor(
+    message: string,
+    public readonly statusCode: number,
+  ) {
+    super(message);
+    this.name = "PageServiceError";
+  }
+}
+
+interface PageListOptions {
+  page?: number;
+  limit?: number;
+  status?: "draft" | "published";
+}
+
+function validateOrThrow(
+  input: unknown,
+  options: PageValidationOptions = {},
+): ValidatedPage {
+  const result = validatePage(input, options);
+
+  if (!result.success || !result.data) {
+    throw new PageServiceError(
+      result.message ?? "Invalid page data.",
+      400,
+    );
+  }
+
+  return result.data;
+}
+
+function normalizeDatabaseError(error: unknown): never {
+  if (
+    error instanceof mongoose.Error.ValidationError ||
+    error instanceof mongoose.Error.CastError
+  ) {
+    throw new PageServiceError("Invalid page data.", 400);
+  }
+
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === 11000
+  ) {
+    throw new PageServiceError(
+      "A page with this slug already exists.",
+      409,
+    );
+  }
+
+  throw error;
+}
+
+export class PageService {
+  async list(options: PageListOptions = {}) {
+    const page = Math.max(1, Math.floor(options.page ?? 1));
+    const limit = Math.min(
+      100,
+      Math.max(1, Math.floor(options.limit ?? 10)),
+    );
+
+    const filter = options.status
+      ? { status: options.status }
+      : {};
+
+    const [items, total] = await Promise.all([
+      Page.find(filter)
+        .select("-draftSections -publishedSnapshot")
+        .sort({ updatedAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Page.countDocuments(filter),
+    ]);
+
+    return {
+      items,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async getById(id: string) {
+    if (!mongoose.isValidObjectId(id)) {
+      throw new PageServiceError("Invalid page ID.", 400);
+    }
+
+    const page = await Page.findById(id).lean();
+
+    if (!page) {
+      throw new PageServiceError("Page not found.", 404);
+    }
+
+    return page;
+  }
+
+  async create(input: unknown) {
+    const validated = validateOrThrow(input);
+
+    try {
+      return await Page.create({
+        title: validated.title,
+        slug: validated.slug,
+        status: "draft",
+        draftSections: validated.sections,
+        publishedSnapshot: null,
+        publishedAt: null,
+      });
+    } catch (error) {
+      normalizeDatabaseError(error);
+    }
+  }
+
+  async updateDraft(id: string, input: unknown) {
+    if (!mongoose.isValidObjectId(id)) {
+      throw new PageServiceError("Invalid page ID.", 400);
+    }
+
+    const validated = validateOrThrow(input);
+
+    try {
+      const updated = await Page.findByIdAndUpdate(
+        id,
+        {
+          $set: {
+            title: validated.title,
+            slug: validated.slug,
+            draftSections: validated.sections,
+          },
+        },
+        {
+          new: true,
+          runValidators: true,
+        },
+      );
+
+      if (!updated) {
+        throw new PageServiceError("Page not found.", 404);
+      }
+
+      return updated;
+    } catch (error) {
+      if (error instanceof PageServiceError) {
+        throw error;
+      }
+
+      normalizeDatabaseError(error);
+    }
+  }
+
+  async publish(id: string) {
+    if (!mongoose.isValidObjectId(id)) {
+      throw new PageServiceError("Invalid page ID.", 400);
+    }
+
+    const page = await Page.findById(id);
+
+    if (!page) {
+      throw new PageServiceError("Page not found.", 404);
+    }
+
+    const validated = validateOrThrow(
+      {
+        title: page.title,
+        slug: page.slug,
+        status: "published",
+        sections: page.draftSections,
+      },
+      { mode: "publish" },
+    );
+
+    const nextVersion = (page.publishedSnapshot?.version ?? 0) + 1;
+    const publishedAt = new Date();
+
+    page.status = "published";
+    page.publishedSnapshot = {
+      sections: validated.sections,
+      version: nextVersion,
+      publishedAt,
+    };
+    page.publishedAt = publishedAt;
+
+    try {
+      await page.save();
+      return page;
+    } catch (error) {
+      normalizeDatabaseError(error);
+    }
+  }
+
+  async unpublish(id: string) {
+    if (!mongoose.isValidObjectId(id)) {
+      throw new PageServiceError("Invalid page ID.", 400);
+    }
+
+    const page = await Page.findByIdAndUpdate(
+      id,
+      {
+        $set: { status: "draft" },
+      },
+      { new: true, runValidators: true },
+    );
+
+    if (!page) {
+      throw new PageServiceError("Page not found.", 404);
+    }
+
+    return page;
+  }
+
+  async getPublishedBySlug(slug: string) {
+    const normalizedSlug = slug.trim().toLowerCase();
+
+    const page = await Page.findOne({
+      slug: normalizedSlug,
+      status: "published",
+      publishedSnapshot: { $ne: null },
+    })
+      .select("title slug publishedSnapshot publishedAt")
+      .lean();
+
+    if (!page || !page.publishedSnapshot) {
+      throw new PageServiceError("Published page not found.", 404);
+    }
+
+    return {
+      title: page.title,
+      slug: page.slug,
+      sections: page.publishedSnapshot.sections,
+      version: page.publishedSnapshot.version,
+      publishedAt: page.publishedSnapshot.publishedAt,
+    };
+  }
+}
+
+export const pageService = new PageService();
