@@ -142,6 +142,26 @@ export function validateProjectInput(
       ? body.client.trim()
       : "";
 
+  if (
+    body.thumbnailUrl !== undefined &&
+    typeof body.thumbnailUrl !== "string"
+  ) {
+    return {
+      success: false,
+      message: "Thumbnail URL must be a string.",
+    };
+  }
+
+  if (
+    body.projectUrl !== undefined &&
+    typeof body.projectUrl !== "string"
+  ) {
+    return {
+      success: false,
+      message: "Project URL must be a string.",
+    };
+  }
+
   const thumbnailUrl =
     typeof body.thumbnailUrl === "string"
       ? body.thumbnailUrl.trim()

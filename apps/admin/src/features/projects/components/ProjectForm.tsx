@@ -203,6 +203,15 @@ export default function ProjectForm({
                       event.currentTarget.style.display = "none";
                     }}
                   />
+
+                  <button
+                    type="button"
+                    onClick={() => handleFieldChange("thumbnailUrl", "")}
+                    disabled={isSaving}
+                    className="mt-3 inline-flex items-center justify-center rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Remove Thumbnail
+                  </button>
                 </div>
               )}
             </div>
