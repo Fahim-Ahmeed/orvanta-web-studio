@@ -97,6 +97,11 @@ export const adminNavigation: AdminNavigationGroup[] = [
         description: "Manage articles and posts",
       },
       {
+        label: "FAQs",
+        href: "/dashboard/faqs",
+        description: "Manage frequently asked questions and answers",
+      },
+      {
         label: "SEO",
         href: "/dashboard/seo",
         description: "Manage search optimization",

@@ -16,6 +16,7 @@ import testimonialRoutes from "./features/testimonials/routes/testimonial.routes
 import clientPartnerRoutes from "./features/clients-partners/routes/client-partner.routes";
 import statisticsRoutes from "./features/statistics/routes/statistics.routes";
 import workProcessRoutes from "./features/work-process/routes/work-process.routes";
+import faqRoutes from "./features/faqs/routes/faq.routes";
 const app = express();
 
 app.disable("x-powered-by");
@@ -89,6 +90,7 @@ app.use("/api/testimonials", testimonialRoutes);
 app.use("/api/clients-partners", clientPartnerRoutes);
 app.use("/api/statistics", statisticsRoutes);
 app.use("/api/work-process", workProcessRoutes);
+app.use("/api/faqs", faqRoutes);
 app.use(errorMiddleware);
 
 async function startServer(): Promise<void> {
