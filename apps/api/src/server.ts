@@ -14,6 +14,7 @@ import experienceRoutes from "./features/experience/routes/experience.routes";
 import serviceRoutes from "./features/services/routes/service.routes";
 import testimonialRoutes from "./features/testimonials/routes/testimonial.routes";
 import clientPartnerRoutes from "./features/clients-partners/routes/client-partner.routes";
+import statisticsRoutes from "./features/statistics/routes/statistics.routes";
 const app = express();
 
 app.disable("x-powered-by");
@@ -85,6 +86,7 @@ app.use("/api/experiences", experienceRoutes);
 app.use("/api/services", serviceRoutes);
 app.use("/api/testimonials", testimonialRoutes);
 app.use("/api/clients-partners", clientPartnerRoutes);
+app.use("/api/statistics", statisticsRoutes);
 app.use(errorMiddleware);
 
 async function startServer(): Promise<void> {

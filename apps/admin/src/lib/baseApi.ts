@@ -24,6 +24,7 @@ tagTypes: [
   "Services",
   "Testimonials",
   "ClientsPartners",
+  "Statistics",
 ],
 
   endpoints: () => ({}),
