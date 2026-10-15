@@ -9,6 +9,7 @@ import {
   updateMediaMetadataController,
   getMediaUsageController,
   deleteMediaController,
+  getMediaByIdController,
 } from "../controllers/media.controller";
 
 import {
@@ -48,7 +49,7 @@ router.patch(
   verifyRequestOrigin,
   updateMediaMetadataController,
 );
-
+router.get("/:mediaId", getMediaByIdController);
 // Check whether an asset is used by project content.
 router.get(
   "/:mediaId/usage",

@@ -101,6 +101,15 @@ export const mediaApi = baseApi.injectEndpoints({
             ]
           : [{ type: "Media" as const, id: "LIST" }],
     }),
+        getMediaById: builder.query<MediaResponse, string>({
+      query: (mediaId) => ({
+        url: `media/${encodeURIComponent(mediaId)}`,
+        method: "GET",
+      }),
+      providesTags: (_result, _error, mediaId) => [
+        { type: "Media", id: mediaId },
+      ],
+    }),
 
     getMediaUsage: builder.query<MediaUsageResponse, string>({
       query: (mediaId) => ({
@@ -181,6 +190,7 @@ export const mediaApi = baseApi.injectEndpoints({
 
 export const {
   useGetMediaQuery,
+  useGetMediaByIdQuery,
   useGetMediaUsageQuery,
   useDeleteMediaMutation,
   useCreateMediaUploadSignatureMutation,

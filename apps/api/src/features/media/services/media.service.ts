@@ -6,6 +6,7 @@ import type { UpdateMediaMetadataInput } from "../validators/media.validator";
 import { Project } from "../../projects/models/project.model";
 import { About } from "../../about/models/about.model";
 export const DEFAULT_MEDIA_FOLDER = "orvanta";
+import { Testimonial } from "../../testimonials/models/testimonial.model";
 
 type MediaResourceType = "image" | "video" | "raw";
 
@@ -375,13 +376,10 @@ export async function getMediaUsage(mediaId: string) {
   }).exec();
 
   if (!media) {
-    throw new MediaServiceError(
-      "Media asset was not found.",
-      404,
-    );
+    throw new MediaServiceError("Media asset was not found.", 404);
   }
 
-  const [projects, aboutProfiles] = await Promise.all([
+  const [projects, aboutProfiles, testimonials] = await Promise.all([
     Project.find({
       thumbnailUrl: media.secureUrl,
     })
@@ -396,6 +394,13 @@ export async function getMediaUsage(mediaId: string) {
       ],
     })
       .select("_id companyName logoAssetId coverImageAssetId")
+      .lean()
+      .exec(),
+
+    Testimonial.find({
+      mediaAssetId: media._id,
+    })
+      .select("_id reviewerName mediaAssetId")
       .lean()
       .exec(),
   ]);
@@ -429,6 +434,12 @@ export async function getMediaUsage(mediaId: string) {
 
       return profileUsages;
     }),
+
+    ...testimonials.map((testimonial) => ({
+      type: "testimonial-image",
+      id: String(testimonial._id),
+      title: testimonial.reviewerName,
+    })),
   ];
 
   return {
@@ -498,4 +509,22 @@ export async function deleteMedia(mediaId: string) {
     mediaId: String(media._id),
     message: "Media asset deleted successfully.",
   };
+}
+export async function getMediaById(mediaId: string) {
+  if (!/^[a-f\d]{24}$/i.test(mediaId)) {
+    throw new MediaServiceError("Invalid media ID.", 400);
+  }
+
+  const media = await Media.findOne({
+    _id: mediaId,
+    folder: {
+      $regex: /^orvanta(?:\/|$)/,
+    },
+  }).exec();
+
+  if (!media) {
+    throw new MediaServiceError("Media asset was not found.", 404);
+  }
+
+  return media;
 }

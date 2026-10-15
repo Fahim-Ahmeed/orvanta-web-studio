@@ -60,7 +60,11 @@ export const adminNavigation: AdminNavigationGroup[] = [
         href: "/dashboard/media",
         description: "Manage uploaded media",
       },
-      
+      {
+        label: "Testimonials",
+        href: "/dashboard/testimonials",
+        description: "Manage client testimonials, reviews, and ratings",
+      },
       {
         label: "Skills",
         href: "/dashboard/skills",

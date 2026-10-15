@@ -11,6 +11,7 @@ import {
   syncCloudinaryMedia,
   updateMediaMetadata,
   getMediaUsage,
+  getMediaById,
   deleteMedia,
   MediaServiceError,
   DEFAULT_MEDIA_FOLDER,
@@ -344,6 +345,32 @@ export async function deleteMediaController(
     res.status(200).json({
       success: true,
       ...result,
+    });
+  } catch (error) {
+    handleMediaError(error, next, res);
+  }
+}export async function getMediaByIdController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const mediaId = req.params.mediaId;
+
+  if (typeof mediaId !== "string") {
+    res.status(400).json({
+      success: false,
+      message: "Invalid media ID.",
+    });
+    return;
+  }
+
+  try {
+    const media = await getMediaById(mediaId);
+
+    res.status(200).json({
+      success: true,
+      message: "Media retrieved successfully.",
+      media,
     });
   } catch (error) {
     handleMediaError(error, next, res);
