@@ -6,6 +6,7 @@ import type { UpdateMediaMetadataInput } from "../validators/media.validator";
 import { Project } from "../../projects/models/project.model";
 import { About } from "../../about/models/about.model";
 export const DEFAULT_MEDIA_FOLDER = "orvanta";
+import { ClientPartner } from "../../clients-partners/models/client-partner.model";
 import { Testimonial } from "../../testimonials/models/testimonial.model";
 
 type MediaResourceType = "image" | "video" | "raw";
@@ -363,6 +364,7 @@ export async function updateMediaMetadata(
   return media;
 }
 
+
 export async function getMediaUsage(mediaId: string) {
   if (!/^[a-f\d]{24}$/i.test(mediaId)) {
     throw new MediaServiceError("Invalid media ID.", 400);
@@ -379,31 +381,39 @@ export async function getMediaUsage(mediaId: string) {
     throw new MediaServiceError("Media asset was not found.", 404);
   }
 
-  const [projects, aboutProfiles, testimonials] = await Promise.all([
-    Project.find({
-      thumbnailUrl: media.secureUrl,
-    })
-      .select("_id title slug")
-      .lean()
-      .exec(),
+  const [projects, aboutProfiles, testimonials, clientPartners] =
+    await Promise.all([
+      Project.find({
+        thumbnailUrl: media.secureUrl,
+      })
+        .select("_id title slug")
+        .lean()
+        .exec(),
 
-    About.find({
-      $or: [
-        { logoAssetId: media.assetId },
-        { coverImageAssetId: media.assetId },
-      ],
-    })
-      .select("_id companyName logoAssetId coverImageAssetId")
-      .lean()
-      .exec(),
+      About.find({
+        $or: [
+          { logoAssetId: media.assetId },
+          { coverImageAssetId: media.assetId },
+        ],
+      })
+        .select("_id companyName logoAssetId coverImageAssetId")
+        .lean()
+        .exec(),
 
-    Testimonial.find({
-      mediaAssetId: media._id,
-    })
-      .select("_id reviewerName mediaAssetId")
-      .lean()
-      .exec(),
-  ]);
+      Testimonial.find({
+        mediaAssetId: media._id,
+      })
+        .select("_id reviewerName mediaAssetId")
+        .lean()
+        .exec(),
+
+      ClientPartner.find({
+        logoAssetId: media.assetId,
+      })
+        .select("_id name type logoAssetId")
+        .lean()
+        .exec(),
+    ]);
 
   const usages = [
     ...projects.map((project) => ({
@@ -414,7 +424,11 @@ export async function getMediaUsage(mediaId: string) {
     })),
 
     ...aboutProfiles.flatMap((profile) => {
-      const profileUsages = [];
+      const profileUsages: {
+        type: string;
+        id: string;
+        title: string;
+      }[] = [];
 
       if (profile.logoAssetId === media.assetId) {
         profileUsages.push({
@@ -440,6 +454,12 @@ export async function getMediaUsage(mediaId: string) {
       id: String(testimonial._id),
       title: testimonial.reviewerName,
     })),
+
+    ...clientPartners.map((record) => ({
+      type: record.type === "partner" ? "partner-logo" : "client-logo",
+      id: String(record._id),
+      title: record.name,
+    })),
   ];
 
   return {
@@ -448,6 +468,7 @@ export async function getMediaUsage(mediaId: string) {
     usages,
   };
 }
+
 
 
 export async function deleteMedia(mediaId: string) {

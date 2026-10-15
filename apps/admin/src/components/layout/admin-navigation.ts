@@ -46,6 +46,11 @@ export const adminNavigation: AdminNavigationGroup[] = [
         description: "Manage offered services",
       },
       {
+        label: "Clients & Partners",
+        href: "/dashboard/clients-partners",
+        description: "Manage client relationships and partner logos",
+      },
+      {
         label: "Leads",
         href: "/dashboard/leads",
         description: "Manage inquiries and potential clients",
