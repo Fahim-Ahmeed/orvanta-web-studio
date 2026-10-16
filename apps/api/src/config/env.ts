@@ -33,44 +33,55 @@ if (!["development", "production", "test"].includes(nodeEnv)) {
   );
 }
 
-const adminOrigins = getRequiredEnv("ADMIN_ORIGINS")
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+function getValidatedOrigins(
+  name: "ADMIN_ORIGINS" | "CUSTOMER_ORIGINS",
+): string[] {
+  const origins = getRequiredEnv(name)
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
-if (adminOrigins.length === 0) {
-  throw new Error("ADMIN_ORIGINS must contain at least one origin.");
-}
-
-for (const origin of adminOrigins) {
-  let parsed: URL;
-
-  try {
-    parsed = new URL(origin);
-  } catch {
-    throw new Error("ADMIN_ORIGINS contains an invalid URL.");
-  }
-
-  if (
-    !["http:", "https:"].includes(parsed.protocol) ||
-    parsed.origin !== origin
-  ) {
+  if (origins.length === 0) {
     throw new Error(
-      "Each ADMIN_ORIGINS entry must be an exact HTTP(S) origin without a path.",
+      `${name} must contain at least one origin.`,
     );
   }
 
-  if (
-    nodeEnv === "production" &&
-    (parsed.protocol !== "https:" ||
-      parsed.hostname === "localhost" ||
-      parsed.hostname === "127.0.0.1")
-  ) {
-    throw new Error(
-      "Production ADMIN_ORIGINS must use HTTPS and a public hostname.",
-    );
+  for (const origin of origins) {
+    let parsed: URL;
+
+    try {
+      parsed = new URL(origin);
+    } catch {
+      throw new Error(`${name} contains an invalid URL.`);
+    }
+
+    if (
+      !["http:", "https:"].includes(parsed.protocol) ||
+      parsed.origin !== origin
+    ) {
+      throw new Error(
+        `Each ${name} entry must be an exact HTTP(S) origin without a path.`,
+      );
+    }
+
+    if (
+      nodeEnv === "production" &&
+      (parsed.protocol !== "https:" ||
+        parsed.hostname === "localhost" ||
+        parsed.hostname === "127.0.0.1")
+    ) {
+      throw new Error(
+        `Production ${name} must use HTTPS and a public hostname.`,
+      );
+    }
   }
+
+  return [...new Set(origins)];
 }
+
+const adminOrigins = getValidatedOrigins("ADMIN_ORIGINS");
+const customerOrigins = getValidatedOrigins("CUSTOMER_ORIGINS");
 
 const cookieName = getRequiredEnv("COOKIE_NAME");
 
@@ -86,8 +97,9 @@ export const env = {
   CLOUDINARY_API_KEY: getRequiredEnv("CLOUDINARY_API_KEY"),
   CLOUDINARY_API_SECRET: getRequiredEnv("CLOUDINARY_API_SECRET"),
   ADMIN_ORIGINS: adminOrigins,
+  CUSTOMER_ORIGINS: customerOrigins,
   COOKIE_NAME: cookieName,
   COOKIE_SECURE: nodeEnv === "production",
   COOKIE_SAME_SITE:
-  nodeEnv === "production" ? ("none" as const) : ("lax" as const),
+    nodeEnv === "production" ? ("none" as const) : ("lax" as const),
 };

@@ -1,10 +1,12 @@
-﻿import mongoose from "mongoose";
+﻿
+import mongoose from "mongoose";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { env } from "./config/env";
 import { connectDatabase } from "./config/database";
+
 import authRoutes from "./features/authentication/routes/auth.routes";
 import projectRoutes from "./features/projects/routes/project.routes";
 import mediaRoutes from "./features/media/routes/media.routes";
@@ -19,14 +21,21 @@ import workProcessRoutes from "./features/work-process/routes/work-process.route
 import faqRoutes from "./features/faqs/routes/faq.routes";
 import pageRoutes from "./features/pages/routes/page.routes";
 import designSettingsRoutes from "./features/design-settings/routes/design-settings.routes";
+
 const app = express();
 
 app.disable("x-powered-by");
 
+const allowedOrigins = [
+  ...env.ADMIN_ORIGINS,
+  ...env.CUSTOMER_ORIGINS,
+];
+
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || env.ADMIN_ORIGINS.includes(origin)) {
+      // Requests without an Origin header are not browser CORS requests.
+      if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
         return;
       }
@@ -40,8 +49,6 @@ app.use(
 
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
-
-
 
 app.get("/api/health", async (_req, res) => {
   const timestamp = new Date().toISOString();
@@ -79,8 +86,6 @@ app.get("/api/health", async (_req, res) => {
   }
 });
 
-
-
 app.use("/api/auth", authRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/media", mediaRoutes);
@@ -95,6 +100,7 @@ app.use("/api/work-process", workProcessRoutes);
 app.use("/api/faqs", faqRoutes);
 app.use("/api/pages", pageRoutes);
 app.use("/api/design-settings", designSettingsRoutes);
+
 app.use(errorMiddleware);
 
 async function startServer(): Promise<void> {
