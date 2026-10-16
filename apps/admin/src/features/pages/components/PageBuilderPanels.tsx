@@ -4,7 +4,9 @@ import { useState } from "react";
 import { PageBuilderContentSelectors } from "./PageBuilderContentSelectors";
 import { useGetPublicServicesQuery } from "@/features/services/api/serviceApi";
 import type { Service } from "@/features/services/types/service.types";
-
+import { useGetMediaByIdQuery } from "@/features/media/api/mediaApi";
+import type { MediaItem } from "@/features/media/types/media.types";
+import MediaPicker from "@/features/media/components/shared/MediaPicker";
 import type { PageSection } from "../api/pagesApi";
 import {
   SECTION_OPTIONS,
@@ -319,6 +321,17 @@ export function PageBuilderSettings({
       {section.type === "services" && (
         <ServicesSelector section={section} onUpdateSetting={onUpdateSetting} />
       )}
+      {(section.type === "hero" || section.type === "about") && (
+        <SectionMediaField
+          key={section.id}
+          mediaId={
+            typeof section.settings.mediaId === "string"
+              ? section.settings.mediaId
+              : ""
+          }
+          onUpdateSetting={onUpdateSetting}
+        />
+      )}
       <PageBuilderContentSelectors
         section={section}
         onUpdateSetting={(_sectionId, key, value) =>
@@ -451,6 +464,100 @@ export function PageBuilderSettings({
         Remove section
       </button>
     </aside>
+  );
+}
+
+function SectionMediaField({
+  mediaId,
+  onUpdateSetting,
+}: {
+  mediaId: string;
+  onUpdateSetting: (key: string, value: unknown) => void;
+}) {
+  const [isPickerOpen, setIsPickerOpen] = useState(false);
+  const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
+
+  const { data, isLoading, isError } = useGetMediaByIdQuery(mediaId, {
+    skip: !mediaId,
+  });
+  const media = !mediaId
+    ? null
+    : selectedMedia?._id === mediaId
+      ? selectedMedia
+      : data?.media?._id === mediaId
+        ? data.media
+        : null;
+  function handleSelect(item: MediaItem) {
+    setSelectedMedia(item);
+    onUpdateSetting("mediaId", item._id);
+    setIsPickerOpen(false);
+  }
+
+  function handleRemove() {
+    setSelectedMedia(null);
+    onUpdateSetting("mediaId", "");
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border p-3">
+      <div>
+        <h3 className="text-sm font-medium">Section image</h3>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Select an image from the Media Library.
+        </p>
+      </div>
+
+      {media ? (
+        <div className="space-y-2">
+          <img
+            src={media.secureUrl}
+            alt={media.altText || media.displayName || "Selected image"}
+            className="max-h-48 w-full rounded-lg border border-border object-contain"
+          />
+          <p className="break-words text-xs text-muted-foreground">
+            {media.displayName || media.originalFilename}
+          </p>
+        </div>
+      ) : isLoading ? (
+        <p className="text-sm text-muted-foreground">
+          Loading selected image...
+        </p>
+      ) : isError && mediaId ? (
+        <p className="text-sm text-destructive">
+          Could not load the selected image. Try selecting it again.
+        </p>
+      ) : (
+        <p className="text-sm text-muted-foreground">No image selected.</p>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setIsPickerOpen(true)}
+          className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
+        >
+          {mediaId ? "Change image" : "Select image"}
+        </button>
+
+        {mediaId && (
+          <button
+            type="button"
+            onClick={handleRemove}
+            className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive hover:bg-destructive/5"
+          >
+            Remove image
+          </button>
+        )}
+      </div>
+
+      <MediaPicker
+        isOpen={isPickerOpen}
+        onClose={() => setIsPickerOpen(false)}
+        onSelect={handleSelect}
+        resourceType="image"
+        title="Select section image"
+      />
+    </div>
   );
 }
 
