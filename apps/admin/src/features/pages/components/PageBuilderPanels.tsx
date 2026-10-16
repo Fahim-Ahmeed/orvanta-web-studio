@@ -7,7 +7,9 @@ import type { Service } from "@/features/services/types/service.types";
 import { useGetMediaByIdQuery } from "@/features/media/api/mediaApi";
 import type { MediaItem } from "@/features/media/types/media.types";
 import MediaPicker from "@/features/media/components/shared/MediaPicker";
+import type { CSSProperties } from "react";
 import type { PageSection } from "../api/pagesApi";
+import type { DesignTokens } from "@/features/design-settings/api/designSettingsApi";
 import {
   SECTION_OPTIONS,
   SECTION_VARIANTS,
@@ -85,6 +87,12 @@ interface PreviewProps {
   selectedId: string | null;
   onSelect: (id: string) => void;
   onMove: (sourceId: string, targetId: string) => void;
+  designMode: "published" | "draft";
+  onDesignModeChange: (mode: "published" | "draft") => void;
+  designSettings: DesignTokens | null;
+  isDesignLoading: boolean;
+  isDesignError: boolean;
+  hasPublishedDesign: boolean;
 }
 
 export function PageBuilderPreview({
@@ -94,128 +102,275 @@ export function PageBuilderPreview({
   selectedId,
   onSelect,
   onMove,
+  designMode,
+  onDesignModeChange,
+  designSettings,
+  isDesignLoading,
+  isDesignError,
+  hasPublishedDesign,
 }: PreviewProps) {
+  const fontFamily = (font: "geist" | "inter" | "system") => {
+    switch (font) {
+      case "geist":
+        return "var(--font-geist-sans), Arial, sans-serif";
+      case "inter":
+        return "Inter, Arial, sans-serif";
+      case "system":
+        return "system-ui, sans-serif";
+      default:
+        return "Arial, sans-serif";
+    }
+  };
+
+  const colors = designSettings?.colors;
+  const typography = designSettings?.typography;
+  const spacing = designSettings?.spacing;
+
+  const previewStyle: CSSProperties = {
+    backgroundColor: colors?.background ?? "#FFFFFF",
+    color: colors?.foreground ?? "#0F172A",
+    fontFamily: typography
+      ? fontFamily(typography.bodyFont)
+      : "Arial, sans-serif",
+    fontSize: typography ? `${typography.baseFontSize}px` : "14px",
+    lineHeight: typography?.lineHeight ?? 1.5,
+  };
+
   return (
     <main className="min-w-0 space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">Live preview</h2>
-        <span className="text-xs text-muted-foreground">
-          {sections.length} sections
-        </span>
+
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="page-builder-design-mode"
+            className="text-xs text-muted-foreground"
+          >
+            Design
+          </label>
+
+          <select
+            id="page-builder-design-mode"
+            value={designMode}
+            onChange={(event) =>
+              onDesignModeChange(event.target.value as "published" | "draft")
+            }
+            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
+          >
+            <option value="published">Published</option>
+            <option value="draft">Draft</option>
+          </select>
+
+          <span className="text-xs text-muted-foreground">
+            {sections.length} sections
+          </span>
+        </div>
       </div>
 
-      <div className="min-h-[600px] overflow-hidden rounded-xl border border-border bg-white text-slate-900">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <span className="text-sm font-bold">{title || "Untitled page"}</span>
-          <span className="ml-3 text-xs text-slate-500">/{slug}</span>
+      {isDesignLoading ? (
+        <p className="rounded-lg border border-border p-3 text-sm text-muted-foreground">
+          Loading design settings...
+        </p>
+      ) : isDesignError ? (
+        <p className="rounded-lg border border-red-300 p-3 text-sm text-red-600">
+          Could not load design settings. Refresh and try again.
+        </p>
+      ) : designMode === "published" && !hasPublishedDesign ? (
+        <p className="rounded-lg border border-amber-300 p-3 text-sm">
+          No published design exists yet. Select Draft to preview draft tokens.
+        </p>
+      ) : null}
+
+      <div
+        className="min-h-[600px] overflow-hidden rounded-xl border"
+        style={{
+          ...previewStyle,
+          borderColor: colors?.border ?? "#E2E8F0",
+        }}
+      >
+        <div
+          className="border-b px-5 py-4"
+          style={{ borderColor: colors?.border ?? "#E2E8F0" }}
+        >
+          <span
+            className="text-sm font-bold"
+            style={{
+              fontFamily: typography
+                ? fontFamily(typography.headingFont)
+                : undefined,
+            }}
+          >
+            {title || "Untitled page"}
+          </span>
+
+          <span
+            className="ml-3 text-xs"
+            style={{ color: colors?.muted ?? "#64748B" }}
+          >
+            /{slug}
+          </span>
         </div>
 
         {sections.length === 0 ? (
-          <div className="flex min-h-[480px] items-center justify-center p-8 text-center">
+          <div
+            className="flex min-h-[480px] items-center justify-center p-8 text-center"
+            style={{
+              backgroundColor: colors?.background ?? "#FFFFFF",
+            }}
+          >
             <div>
               <p className="font-medium">Your page is empty</p>
-              <p className="mt-2 text-sm text-slate-500">
+              <p
+                className="mt-2 text-sm"
+                style={{ color: colors?.muted ?? "#64748B" }}
+              >
                 Add a section from the left panel to begin.
               </p>
             </div>
           </div>
         ) : (
-          <div className="space-y-3 p-3">
-            {sections.map((section, index) => {
-              const heading =
-                typeof section.settings.heading === "string"
-                  ? section.settings.heading
-                  : formatLabel(section.type);
+          <div
+            className="grid"
+            style={{
+              padding: `${(spacing?.sectionGap ?? 24) / 2}px`,
+              gap: `${(spacing?.sectionGap ?? 24) / 2}px`,
+            }}
+          >
+            <div
+              className="mx-auto grid w-full"
+              style={{
+                maxWidth: `${spacing?.containerMaxWidth ?? 1200}px`,
+                gap: `${spacing?.contentGap ?? 24}px`,
+              }}
+            >
+              {sections.map((section, index) => {
+                const heading =
+                  typeof section.settings.heading === "string"
+                    ? section.settings.heading
+                    : formatLabel(section.type);
 
-              const description =
-                typeof section.settings.description === "string"
-                  ? section.settings.description
-                  : "";
+                const description =
+                  typeof section.settings.description === "string"
+                    ? section.settings.description
+                    : "";
 
-              const isHero = section.type === "hero";
+                const isHero = section.type === "hero";
+                const isCta = section.type === "cta";
+                const selected = selectedId === section.id;
 
-              return (
-                <section
-                  key={section.id}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
+                return (
+                  <section
+                    key={section.id}
+                    onDragOver={(event) => {
+                      event.preventDefault();
+                      event.dataTransfer.dropEffect = "move";
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
 
-                    const sourceId = event.dataTransfer.getData("text/plain");
+                      const sourceId = event.dataTransfer.getData("text/plain");
 
-                    if (sourceId) {
-                      onMove(sourceId, section.id);
-                    }
-                  }}
-                  onClick={() => onSelect(section.id)}
-                  className={`cursor-pointer rounded-lg border p-6 transition ${
-                    selectedId === section.id
-                      ? "border-blue-500 ring-2 ring-blue-500/20"
-                      : "border-slate-200 hover:border-slate-400"
-                  } ${!section.enabled ? "opacity-40" : ""} ${
-                    isHero
-                      ? "bg-slate-950 text-white"
-                      : section.type === "cta"
-                        ? "bg-slate-100"
-                        : "bg-white"
-                  }`}
-                >
-                  <div className="mb-4 flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium uppercase tracking-wider opacity-60">
-                      {index + 1}. {formatLabel(section.type)}
-                    </span>
+                      if (sourceId) {
+                        onMove(sourceId, section.id);
+                      }
+                    }}
+                    onClick={() => onSelect(section.id)}
+                    className={`cursor-pointer rounded-lg border p-6 transition ${
+                      !section.enabled ? "opacity-40" : ""
+                    }`}
+                    style={{
+                      backgroundColor: isHero
+                        ? (colors?.primary ?? "#0F172A")
+                        : isCta
+                          ? (colors?.surface ?? "#F1F5F9")
+                          : (colors?.background ?? "#FFFFFF"),
+                      color: isHero
+                        ? "#FFFFFF"
+                        : (colors?.foreground ?? "#0F172A"),
+                      borderColor: selected
+                        ? (colors?.primary ?? "#3B82F6")
+                        : (colors?.border ?? "#E2E8F0"),
+                      outline: selected
+                        ? `2px solid ${colors?.primary ?? "#3B82F6"}`
+                        : "none",
+                      outlineOffset: selected ? "2px" : undefined,
+                      paddingBlock: `${Math.max(
+                        12,
+                        (spacing?.sectionY ?? 48) / 2,
+                      )}px`,
+                    }}
+                  >
+                    <div className="mb-4 flex items-center justify-between gap-2">
+                      <span className="text-xs font-medium uppercase tracking-wider opacity-60">
+                        {index + 1}. {formatLabel(section.type)}
+                      </span>
 
-                    <span
-                      draggable
-                      onDragStart={(event) => {
-                        event.stopPropagation();
-                        event.dataTransfer.setData("text/plain", section.id);
-                        event.dataTransfer.effectAllowed = "move";
+                      <span
+                        draggable
+                        onDragStart={(event) => {
+                          event.stopPropagation();
+                          event.dataTransfer.setData("text/plain", section.id);
+                          event.dataTransfer.effectAllowed = "move";
+                        }}
+                        onClick={(event) => event.stopPropagation()}
+                        className="cursor-grab select-none rounded border border-current/20 px-2 py-1 text-xs opacity-70 active:cursor-grabbing"
+                        title="Drag to reorder"
+                      >
+                        Drag
+                      </span>
+                    </div>
+
+                    <h3
+                      className="text-xl font-semibold"
+                      style={{
+                        fontFamily: typography
+                          ? fontFamily(typography.headingFont)
+                          : undefined,
+                        fontSize: typography
+                          ? `${typography.baseFontSize * typography.headingScale}px`
+                          : undefined,
                       }}
-                      onClick={(event) => event.stopPropagation()}
-                      className="cursor-grab select-none rounded border border-current/20 px-2 py-1 text-xs opacity-70 active:cursor-grabbing"
-                      title="Drag to reorder"
                     >
-                      ⠿ Drag
-                    </span>
-                  </div>
+                      {heading || formatLabel(section.type)}
+                    </h3>
 
-                  <h3 className="text-xl font-semibold">
-                    {heading || formatLabel(section.type)}
-                  </h3>
-
-                  {description && (
-                    <p className="mt-3 max-w-xl text-sm opacity-75">
-                      {description}
-                    </p>
-                  )}
-
-                  {section.type === "highlights" &&
-                    Array.isArray(section.settings.items) && (
-                      <ul className="mt-4 list-inside list-disc text-sm">
-                        {(section.settings.items as string[]).map(
-                          (item, itemIndex) => (
-                            <li key={`${item}-${itemIndex}`}>{item}</li>
-                          ),
-                        )}
-                      </ul>
+                    {description && (
+                      <p
+                        className="mt-3 max-w-xl text-sm"
+                        style={{
+                          color: isHero
+                            ? "rgba(255,255,255,0.75)"
+                            : (colors?.muted ?? "#64748B"),
+                        }}
+                      >
+                        {description}
+                      </p>
                     )}
 
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    <span className="rounded-full border border-current/20 px-2 py-1 text-xs">
-                      {section.variant}
-                    </span>
-                    <span className="rounded-full border border-current/20 px-2 py-1 text-xs">
-                      {section.enabled ? "Enabled" : "Disabled"}
-                    </span>
-                  </div>
-                </section>
-              );
-            })}
+                    {section.type === "highlights" &&
+                      Array.isArray(section.settings.items) && (
+                        <ul className="mt-4 list-inside list-disc text-sm">
+                          {(section.settings.items as string[]).map(
+                            (item, itemIndex) => (
+                              <li key={`${item}-${itemIndex}`}>{item}</li>
+                            ),
+                          )}
+                        </ul>
+                      )}
+
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <span className="rounded-full border border-current/20 px-2 py-1 text-xs">
+                        {section.variant}
+                      </span>
+                      <span className="rounded-full border border-current/20 px-2 py-1 text-xs">
+                        {section.enabled ? "Enabled" : "Disabled"}
+                      </span>
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>

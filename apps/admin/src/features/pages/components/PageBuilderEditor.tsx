@@ -3,7 +3,10 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-
+import {
+  useGetDesignSettingsQuery,
+  type DesignTokens,
+} from "@/features/design-settings/api/designSettingsApi";
 import {
   useUpdatePageDraftMutation,
   type Page,
@@ -60,6 +63,21 @@ function normalizeSectionIds(
 }
 
 export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
+  const {
+    data: designData,
+    isLoading: isDesignLoading,
+    isError: isDesignError,
+  } = useGetDesignSettingsQuery();
+
+  const [designMode, setDesignMode] = useState<"published" | "draft">(
+    "published",
+  );
+
+  const designSettings: DesignTokens | null =
+    designMode === "draft"
+      ? (designData?.data.draftSettings ?? null)
+      : (designData?.data.publishedSnapshot?.settings ?? null);
+
   const router = useRouter();
   const idPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const nextSectionId = useRef(0);
@@ -242,6 +260,12 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
           selectedId={selectedId}
           onSelect={setSelectedId}
           onMove={moveSection}
+          designMode={designMode}
+          onDesignModeChange={setDesignMode}
+          designSettings={designSettings}
+          isDesignLoading={isDesignLoading}
+          isDesignError={isDesignError}
+          hasPublishedDesign={Boolean(designData?.data.publishedSnapshot)}
         />
 
         <PageBuilderSettings
