@@ -1,6 +1,11 @@
 
 import type { ValidationResult } from "../../../shared/validation/validation.types";
-import type { DesignTokens } from "../models/design-settings.model";
+import type {
+  DesignTokens,
+  SiteSettings,
+  SiteLink,
+  FooterColumn,
+} from "../models/design-settings.model";
 
 const ALLOWED_ROOT_FIELDS = new Set([
   "typography",
@@ -249,6 +254,419 @@ export function validateDesignSettingsInput(
         sectionGap: spacing.sectionGap as number,
         contentGap: spacing.contentGap as number,
         containerMaxWidth: spacing.containerMaxWidth as number,
+      },
+    },
+  };
+}
+
+
+const SITE_LINK_FIELDS = new Set([
+  "id",
+  "label",
+  "type",
+  "target",
+  "visible",
+  "displayOrder",
+  "openInNewTab",
+]);
+
+function validateNonEmptyString(
+  value: unknown,
+  field: string,
+  maxLength: number,
+): string | null {
+  if (
+    typeof value !== "string" ||
+    value.trim().length === 0 ||
+    value.trim().length > maxLength
+  ) {
+    return `${field} must be a non-empty string of at most ${maxLength} characters.`;
+  }
+
+  return null;
+}
+
+function validateSiteLink(
+  input: unknown,
+  field: string,
+): ValidationResult<SiteLink> {
+  if (!isRecord(input) || !hasOnlyAllowedFields(input, SITE_LINK_FIELDS)) {
+    return {
+      success: false,
+      message: `${field} must be a valid link object.`,
+    };
+  }
+
+  for (const requiredField of SITE_LINK_FIELDS) {
+    if (!(requiredField in input)) {
+      return {
+        success: false,
+        message: `${field}.${requiredField} is required.`,
+      };
+    }
+  }
+
+  const idError = validateNonEmptyString(input.id, `${field}.id`, 100);
+  if (idError) return { success: false, message: idError };
+
+  const labelError = validateNonEmptyString(input.label, `${field}.label`, 80);
+  if (labelError) return { success: false, message: labelError };
+
+  if (
+    input.type !== "section" &&
+    input.type !== "page" &&
+    input.type !== "external"
+  ) {
+    return {
+      success: false,
+      message: `${field}.type must be section, page, or external.`,
+    };
+  }
+
+  const targetError = validateNonEmptyString(
+    input.target,
+    `${field}.target`,
+    2048,
+  );
+  if (targetError) return { success: false, message: targetError };
+
+  const target = (input.target as string).trim();
+
+  if (input.type === "section" && !/^[A-Za-z][A-Za-z0-9_-]{0,99}$/.test(target)) {
+    return {
+      success: false,
+      message: `${field}.target must be a valid section ID.`,
+    };
+  }
+
+  if (input.type === "page" && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)) {
+    return {
+      success: false,
+      message: `${field}.target must be a valid page slug.`,
+    };
+  }
+
+  if (input.type === "external") {
+    let parsedUrl: URL;
+
+    try {
+      parsedUrl = new URL(target);
+    } catch {
+      return {
+        success: false,
+        message: `${field}.target must be a valid external URL.`,
+      };
+    }
+
+    if (!["https:", "http:", "mailto:", "tel:"].includes(parsedUrl.protocol)) {
+      return {
+        success: false,
+        message: `${field}.target uses an unsupported URL protocol.`,
+      };
+    }
+
+    if (
+      ["https:", "http:"].includes(parsedUrl.protocol) &&
+      (!parsedUrl.hostname || parsedUrl.username || parsedUrl.password)
+    ) {
+      return {
+        success: false,
+        message: `${field}.target must be a valid HTTP(S) URL without credentials.`,
+      };
+    }
+  }
+
+  if (typeof input.visible !== "boolean") {
+    return {
+      success: false,
+      message: `${field}.visible must be a boolean.`,
+    };
+  }
+
+  if (typeof input.openInNewTab !== "boolean") {
+    return {
+      success: false,
+      message: `${field}.openInNewTab must be a boolean.`,
+    };
+  }
+
+  const orderError = validateInteger(
+    input.displayOrder,
+    0,
+    10000,
+    `${field}.displayOrder`,
+  );
+  if (orderError) return { success: false, message: orderError };
+
+  return {
+    success: true,
+    data: {
+      id: (input.id as string).trim(),
+      label: (input.label as string).trim(),
+      type: input.type,
+      target,
+      visible: input.visible,
+      displayOrder: input.displayOrder as number,
+      openInNewTab: input.openInNewTab,
+    },
+  };
+}
+
+function validateSiteLinks(
+  input: unknown,
+  field: string,
+  maxItems: number,
+): ValidationResult<SiteLink[]> {
+  if (!Array.isArray(input) || input.length > maxItems) {
+    return {
+      success: false,
+      message: `${field} must be an array with at most ${maxItems} items.`,
+    };
+  }
+
+  const links: SiteLink[] = [];
+
+  for (let index = 0; index < input.length; index += 1) {
+    const result = validateSiteLink(input[index], `${field}[${index}]`);
+
+    if (!result.success || !result.data) {
+      return {
+        success: false,
+        message: result.message ?? `Invalid link at ${field}[${index}].`,
+      };
+    }
+
+    links.push(result.data);
+  }
+
+  const ids = links.map((link) => link.id);
+  if (new Set(ids).size !== ids.length) {
+    return {
+      success: false,
+      message: `${field} must not contain duplicate IDs.`,
+    };
+  }
+
+  return { success: true, data: links };
+}
+
+function validateFooterColumns(
+  input: unknown,
+): ValidationResult<FooterColumn[]> {
+  if (!Array.isArray(input) || input.length > 10) {
+    return {
+      success: false,
+      message: "footer.columns must contain at most 10 columns.",
+    };
+  }
+
+  const columns: FooterColumn[] = [];
+  const ids = new Set<string>();
+
+  for (let index = 0; index < input.length; index += 1) {
+    const field = `footer.columns[${index}]`;
+    const column = input[index];
+
+    if (
+      !isRecord(column) ||
+      !hasOnlyAllowedFields(
+        column,
+        new Set(["id", "title", "links", "displayOrder", "visible"]),
+      )
+    ) {
+      return { success: false, message: `${field} is invalid.` };
+    }
+
+    const idError = validateNonEmptyString(column.id, `${field}.id`, 100);
+    if (idError) return { success: false, message: idError };
+
+    const titleError = validateNonEmptyString(column.title, `${field}.title`, 80);
+    if (titleError) return { success: false, message: titleError };
+
+    const orderError = validateInteger(
+      column.displayOrder,
+      0,
+      10000,
+      `${field}.displayOrder`,
+    );
+    if (orderError) return { success: false, message: orderError };
+
+    if (typeof column.visible !== "boolean") {
+      return {
+        success: false,
+        message: `${field}.visible must be a boolean.`,
+      };
+    }
+
+    if (ids.has(column.id as string)) {
+      return {
+        success: false,
+        message: "Footer column IDs must be unique.",
+      };
+    }
+    ids.add(column.id as string);
+
+    const linksResult = validateSiteLinks(column.links, `${field}.links`, 30);
+    if (!linksResult.success || !linksResult.data) {
+      return {
+        success: false,
+        message: linksResult.message ?? `Invalid links in ${field}.`,
+      };
+    }
+
+    columns.push({
+      id: (column.id as string).trim(),
+      title: (column.title as string).trim(),
+      links: linksResult.data,
+      displayOrder: column.displayOrder as number,
+      visible: column.visible,
+    });
+  }
+
+  return { success: true, data: columns };
+}
+
+export function validateSiteSettingsInput(
+  input: unknown,
+): ValidationResult<SiteSettings> {
+  if (
+    !isRecord(input) ||
+    !hasOnlyAllowedFields(input, new Set(["navigation", "footer"]))
+  ) {
+    return {
+      success: false,
+      message: "Site settings must contain only navigation and footer.",
+    };
+  }
+
+  const navigation = input.navigation;
+  const footer = input.footer;
+
+  if (
+    !isRecord(navigation) ||
+    !hasOnlyAllowedFields(
+      navigation,
+      new Set(["brandName", "logoUrl", "visible", "items"]),
+    )
+  ) {
+    return {
+      success: false,
+      message: "navigation settings are invalid.",
+    };
+  }
+
+  if (
+    !isRecord(footer) ||
+    !hasOnlyAllowedFields(
+      footer,
+      new Set(["visible", "description", "copyrightText", "columns", "socialLinks"]),
+    )
+  ) {
+    return {
+      success: false,
+      message: "footer settings are invalid.",
+    };
+  }
+
+  const brandError = validateNonEmptyString(
+    navigation.brandName,
+    "navigation.brandName",
+    100,
+  );
+  if (brandError) return { success: false, message: brandError };
+
+  if (
+    typeof navigation.logoUrl !== "string" ||
+    navigation.logoUrl.length > 2048
+  ) {
+    return {
+      success: false,
+      message: "navigation.logoUrl must be a string of at most 2048 characters.",
+    };
+  }
+
+  if (typeof navigation.visible !== "boolean") {
+    return {
+      success: false,
+      message: "navigation.visible must be a boolean.",
+    };
+  }
+
+  if (typeof footer.visible !== "boolean") {
+    return {
+      success: false,
+      message: "footer.visible must be a boolean.",
+    };
+  }
+
+  if (
+    typeof footer.description !== "string" ||
+    footer.description.length > 1000
+  ) {
+    return {
+      success: false,
+      message: "footer.description must be at most 1000 characters.",
+    };
+  }
+
+  if (
+    typeof footer.copyrightText !== "string" ||
+    footer.copyrightText.trim().length === 0 ||
+    footer.copyrightText.length > 200
+  ) {
+    return {
+      success: false,
+      message: "footer.copyrightText must be non-empty and at most 200 characters.",
+    };
+  }
+
+  const navigationLinks = validateSiteLinks(
+    navigation.items,
+    "navigation.items",
+    50,
+  );
+  if (!navigationLinks.success || !navigationLinks.data) {
+    return {
+      success: false,
+      message: navigationLinks.message ?? "Invalid navigation items.",
+    };
+  }
+
+  const socialLinks = validateSiteLinks(
+    footer.socialLinks,
+    "footer.socialLinks",
+    20,
+  );
+  if (!socialLinks.success || !socialLinks.data) {
+    return {
+      success: false,
+      message: socialLinks.message ?? "Invalid footer social links.",
+    };
+  }
+
+  const columns = validateFooterColumns(footer.columns);
+  if (!columns.success || !columns.data) {
+    return {
+      success: false,
+      message: columns.message ?? "Invalid footer columns.",
+    };
+  }
+
+  return {
+    success: true,
+    data: {
+      navigation: {
+        brandName: (navigation.brandName as string).trim(),
+        logoUrl: (navigation.logoUrl as string).trim(),
+        visible: navigation.visible,
+        items: navigationLinks.data,
+      },
+      footer: {
+        visible: footer.visible,
+        description: footer.description,
+        copyrightText: footer.copyrightText,
+        columns: columns.data,
+        socialLinks: socialLinks.data,
       },
     },
   };

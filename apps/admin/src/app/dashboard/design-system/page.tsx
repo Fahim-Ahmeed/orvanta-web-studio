@@ -9,8 +9,24 @@ import {
   usePublishDesignSettingsMutation,
   useUnpublishDesignSettingsMutation,
   type DesignTokens,
+  type SiteSettings,
 } from "@/features/design-settings/api/designSettingsApi";
-
+import SiteSettingsEditor from "@/features/design-settings/components/SiteSettingsEditor";
+const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  navigation: {
+    brandName: "Orvanta",
+    logoUrl: "",
+    visible: true,
+    items: [],
+  },
+  footer: {
+    visible: true,
+    description: "",
+    copyrightText: "© {year} Orvanta. All rights reserved.",
+    columns: [],
+    socialLinks: [],
+  },
+};
 function NumberField({
   label,
   value,
@@ -52,9 +68,10 @@ export default function DesignSystemPage() {
     useUnpublishDesignSettingsMutation();
 
   const [settings, setSettings] = useState<DesignTokens | null>(null);
-
+  const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const currentSettings = settings ?? data?.data.draftSettings;
-
+  const currentSiteSettings =
+    siteSettings ?? data?.data.draftSiteSettings ?? DEFAULT_SITE_SETTINGS;
   function updateGroup<
     K extends keyof DesignTokens,
     F extends keyof DesignTokens[K],
@@ -74,8 +91,13 @@ export default function DesignSystemPage() {
     if (!currentSettings) return;
 
     try {
-      await updateDraft(currentSettings).unwrap();
+      await updateDraft({
+        settings: currentSettings,
+        siteSettings: currentSiteSettings,
+      }).unwrap();
+
       setSettings(null);
+      setSiteSettings(null);
       toast.success("Design settings draft saved.");
     } catch {
       toast.error("Could not save design settings.");
@@ -86,6 +108,7 @@ export default function DesignSystemPage() {
     try {
       await publishSettings().unwrap();
       setSettings(null);
+      setSiteSettings(null);
       toast.success("Design settings published.");
     } catch {
       toast.error("Could not publish design settings.");
@@ -96,6 +119,7 @@ export default function DesignSystemPage() {
     try {
       await unpublishSettings().unwrap();
       setSettings(null);
+      setSiteSettings(null);
       toast.success("Design settings unpublished.");
     } catch {
       toast.error("Could not unpublish design settings.");
@@ -270,6 +294,10 @@ export default function DesignSystemPage() {
           />
         </div>
       </section>
+      <SiteSettingsEditor
+        value={currentSiteSettings}
+        onChange={setSiteSettings}
+      />
       <DesignSystemPreview settings={currentSettings} />
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-5">
         <div className="text-sm text-muted">

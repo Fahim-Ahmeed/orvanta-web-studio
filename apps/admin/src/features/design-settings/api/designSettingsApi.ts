@@ -27,8 +27,44 @@ export interface DesignTokens {
   };
 }
 
+export type SiteLinkType = "section" | "page" | "external";
+
+export interface SiteLink {
+  id: string;
+  label: string;
+  type: SiteLinkType;
+  target: string;
+  visible: boolean;
+  displayOrder: number;
+  openInNewTab: boolean;
+}
+
+export interface FooterColumn {
+  id: string;
+  title: string;
+  links: SiteLink[];
+  displayOrder: number;
+  visible: boolean;
+}
+
+export interface SiteSettings {
+  navigation: {
+    brandName: string;
+    logoUrl: string;
+    visible: boolean;
+    items: SiteLink[];
+  };
+  footer: {
+    visible: boolean;
+    description: string;
+    copyrightText: string;
+    columns: FooterColumn[];
+    socialLinks: SiteLink[];
+  };
+}
 export interface PublishedDesignSnapshot {
   settings: DesignTokens;
+  siteSettings?: SiteSettings;
   version: number;
   publishedAt: string;
 }
@@ -38,6 +74,7 @@ export interface DesignSettings {
   singletonKey: string;
   status: "draft" | "published";
   draftSettings: DesignTokens;
+  draftSiteSettings: SiteSettings;
   publishedSnapshot: PublishedDesignSnapshot | null;
   publishedAt: string | null;
   createdAt: string;
@@ -59,7 +96,14 @@ export const designSettingsApi = baseApi.injectEndpoints({
 
     updateDesignSettingsDraft: builder.mutation<
       DesignSettingsResponse,
-      DesignTokens
+      | DesignTokens
+      | {
+          settings: DesignTokens;
+          siteSettings?: SiteSettings;
+        }
+      | {
+          siteSettings: SiteSettings;
+        }
     >({
       query: (body) => ({
         url: "design-settings",

@@ -3,8 +3,12 @@ import mongoose from "mongoose";
 
 import DesignSettings, {
   type DesignTokens,
+  type SiteSettings,
 } from "../models/design-settings.model";
-import { validateDesignSettingsInput } from "../validators/design-settings.validator";
+import {
+  validateDesignSettingsInput,
+  validateSiteSettingsInput,
+} from "../validators/design-settings.validator";
 
 const SINGLETON_KEY = "global-design-system";
 
@@ -31,6 +35,22 @@ const DEFAULT_SETTINGS: DesignTokens = {
     sectionGap: 64,
     contentGap: 24,
     containerMaxWidth: 1200,
+  },
+};
+
+const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  navigation: {
+    brandName: "Orvanta",
+    logoUrl: "",
+    visible: true,
+    items: [],
+  },
+  footer: {
+    visible: true,
+    description: "",
+    copyrightText: "© {year} Orvanta. All rights reserved.",
+    columns: [],
+    socialLinks: [],
   },
 };
 
@@ -95,6 +115,7 @@ export class DesignSettingsService {
           singletonKey: SINGLETON_KEY,
           status: "draft",
           draftSettings: DEFAULT_SETTINGS,
+          draftSiteSettings: DEFAULT_SITE_SETTINGS,
           publishedSnapshot: null,
           publishedAt: null,
         });
@@ -126,10 +147,69 @@ export class DesignSettingsService {
   }
 
   async updateDraft(input: unknown) {
-    const validated = validateOrThrow(input);
+    const record =
+      typeof input === "object" &&
+      input !== null &&
+      !Array.isArray(input)
+        ? (input as Record<string, unknown>)
+        : null;
+
+    let tokenInput: unknown = input;
+    let siteSettingsInput: unknown;
+    let hasSiteSettings = false;
+
+    if (record && Object.prototype.hasOwnProperty.call(record, "settings")) {
+      if (
+        !Object.keys(record).every(
+          (key) => key === "settings" || key === "siteSettings",
+        )
+      ) {
+        throw new DesignSettingsServiceError(
+          "Only settings and siteSettings are allowed.",
+          400,
+        );
+      }
+
+      tokenInput = record.settings;
+      hasSiteSettings = Object.prototype.hasOwnProperty.call(
+        record,
+        "siteSettings",
+      );
+      siteSettingsInput = record.siteSettings;
+    } else if (
+      record &&
+      Object.prototype.hasOwnProperty.call(record, "siteSettings")
+    ) {
+      const { siteSettings, ...tokens } = record;
+      tokenInput = tokens;
+      siteSettingsInput = siteSettings;
+      hasSiteSettings = true;
+    }
+
+    const validatedTokens = validateOrThrow(tokenInput);
+    let validatedSiteSettings: SiteSettings | undefined;
+
+    if (hasSiteSettings) {
+      const result = validateSiteSettingsInput(siteSettingsInput);
+
+      if (!result.success || !result.data) {
+        throw new DesignSettingsServiceError(
+          result.message ?? "Invalid site settings.",
+          400,
+        );
+      }
+
+      validatedSiteSettings = result.data;
+    }
+
     const current = await this.getAdminSettings();
 
-    current.draftSettings = validated;
+    current.draftSettings = validatedTokens;
+
+    if (validatedSiteSettings) {
+      current.draftSiteSettings = validatedSiteSettings;
+    }
+
     await current.save();
 
     return current;
@@ -146,9 +226,27 @@ export class DesignSettingsService {
     const nextVersion =
       (current.publishedSnapshot?.version ?? 0) + 1;
 
+    const siteSettingsInput =
+      current.draftSiteSettings?.toObject?.() ??
+      DEFAULT_SITE_SETTINGS;
+    const validatedSiteSettingsResult =
+      validateSiteSettingsInput(siteSettingsInput);
+
+    if (
+      !validatedSiteSettingsResult.success ||
+      !validatedSiteSettingsResult.data
+    ) {
+      throw new DesignSettingsServiceError(
+        validatedSiteSettingsResult.message ??
+          "Invalid draft site settings.",
+        400,
+      );
+    }
+
     current.status = "published";
     current.publishedSnapshot = {
       settings: validated,
+      siteSettings: validatedSiteSettingsResult.data,
       version: nextVersion,
       publishedAt,
     };

@@ -109,11 +109,72 @@ const designTokensSchema = new Schema(
   { _id: false },
 );
 
+const siteLinkSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    label: { type: String, required: true, trim: true, maxlength: 80 },
+    type: {
+      type: String,
+      enum: ["section", "page", "external"],
+      required: true,
+    },
+    target: { type: String, required: true, trim: true, maxlength: 2048 },
+    visible: { type: Boolean, required: true, default: true },
+    displayOrder: { type: Number, required: true, min: 0, default: 0 },
+    openInNewTab: { type: Boolean, required: true, default: false },
+  },
+  { _id: false },
+);
+
+const footerColumnSchema = new Schema(
+  {
+    id: { type: String, required: true },
+    title: { type: String, required: true, trim: true, maxlength: 80 },
+    links: { type: [siteLinkSchema], required: true, default: [] },
+    displayOrder: { type: Number, required: true, min: 0, default: 0 },
+    visible: { type: Boolean, required: true, default: true },
+  },
+  { _id: false },
+);
+
+const siteSettingsSchema = new Schema(
+  {
+    navigation: {
+      brandName: {
+        type: String,
+        required: true,
+        trim: true,
+        maxlength: 100,
+        default: "Orvanta",
+      },
+      logoUrl: { type: String, default: "", maxlength: 2048 },
+      visible: { type: Boolean, required: true, default: true },
+      items: { type: [siteLinkSchema], required: true, default: [] },
+    },
+    footer: {
+      visible: { type: Boolean, required: true, default: true },
+      description: { type: String, default: "", maxlength: 1000 },
+      copyrightText: {
+        type: String,
+        required: true,
+        default: "© {year} Orvanta. All rights reserved.",
+        maxlength: 200,
+      },
+      columns: { type: [footerColumnSchema], required: true, default: [] },
+      socialLinks: { type: [siteLinkSchema], required: true, default: [] },
+    },
+  },
+  { _id: false },
+);
 const publishedSnapshotSchema = new Schema(
   {
     settings: {
       type: designTokensSchema,
       required: true,
+    },
+    siteSettings: {
+      type: siteSettingsSchema,
+      default: undefined,
     },
     version: {
       type: Number,
@@ -145,6 +206,11 @@ const designSettingsSchema = new Schema(
     },
     draftSettings: {
       type: designTokensSchema,
+      required: true,
+      default: () => ({}),
+    },
+    draftSiteSettings: {
+      type: siteSettingsSchema,
       required: true,
       default: () => ({}),
     },
@@ -189,6 +255,41 @@ export interface DesignTokens {
   };
 }
 
+export type SiteLinkType = "section" | "page" | "external";
+
+export interface SiteLink {
+  id: string;
+  label: string;
+  type: SiteLinkType;
+  target: string;
+  visible: boolean;
+  displayOrder: number;
+  openInNewTab: boolean;
+}
+
+export interface FooterColumn {
+  id: string;
+  title: string;
+  links: SiteLink[];
+  displayOrder: number;
+  visible: boolean;
+}
+
+export interface SiteSettings {
+  navigation: {
+    brandName: string;
+    logoUrl: string;
+    visible: boolean;
+    items: SiteLink[];
+  };
+  footer: {
+    visible: boolean;
+    description: string;
+    copyrightText: string;
+    columns: FooterColumn[];
+    socialLinks: SiteLink[];
+  };
+}
 export interface PublishedDesignSnapshot {
   settings: DesignTokens;
   version: number;
