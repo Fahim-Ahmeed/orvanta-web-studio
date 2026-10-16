@@ -227,6 +227,66 @@ export function PageBuilderPreview({
   );
 }
 
+function StringArrayField({
+  value,
+  maxItems,
+  onChange,
+}: {
+  value: unknown[];
+  maxItems?: number;
+  onChange: (items: string[]) => void;
+}) {
+  const serializedValue = value
+    .filter((item): item is string => typeof item === "string")
+    .join("\n");
+
+  const [draftValue, setDraftValue] = useState(serializedValue);
+  const [lastCommittedValue, setLastCommittedValue] = useState(serializedValue);
+
+  if (serializedValue !== lastCommittedValue) {
+    setLastCommittedValue(serializedValue);
+    setDraftValue(serializedValue);
+  }
+
+  function handleChange(nextValue: string) {
+    const lines = nextValue.split("\n");
+
+    if (maxItems !== undefined && lines.length > maxItems) {
+      return;
+    }
+
+    setDraftValue(nextValue);
+
+    const items = lines.map((item) => item.trim()).filter(Boolean);
+
+    onChange(items);
+  }
+
+  function handleBlur() {
+    const items = draftValue
+      .split("\n")
+      .map((item) => item.trim())
+      .filter(Boolean)
+      .slice(0, maxItems ?? Infinity);
+
+    const normalizedValue = items.join("\n");
+
+    setDraftValue(normalizedValue);
+    setLastCommittedValue(normalizedValue);
+    onChange(items);
+  }
+
+  return (
+    <textarea
+      value={draftValue}
+      onChange={(event) => handleChange(event.target.value)}
+      onBlur={handleBlur}
+      rows={4}
+      className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+    />
+  );
+}
+
 interface SettingsProps {
   section: PageSection | null;
   onUpdateSection: (id: string, changes: Partial<PageSection>) => void;
@@ -342,6 +402,10 @@ export function PageBuilderSettings({
         <h3 className="text-sm font-medium">Content</h3>
 
         {Object.entries(section.settings).map(([key, value]) => {
+          if (section.type === "about" && key === "usePublishedAbout") {
+            return null;
+          }
+
           if (
             [
               "serviceIds",
@@ -359,26 +423,20 @@ export function PageBuilderSettings({
           }
 
           if (Array.isArray(value)) {
+            const maxItems =
+              section.type === "highlights" && key === "items" ? 8 : undefined;
+
             return (
               <div key={key}>
                 <label className="mb-1 block text-xs text-muted-foreground">
-                  {formatLabel(key)} (one item per line)
+                  {formatLabel(key)} (one item per line
+                  {maxItems ? `, maximum ${maxItems} items` : ""})
                 </label>
-                <textarea
-                  value={value
-                    .filter((item): item is string => typeof item === "string")
-                    .join("\n")}
-                  onChange={(event) =>
-                    onUpdateSetting(
-                      key,
-                      event.target.value
-                        .split("\n")
-                        .map((item) => item.trim())
-                        .filter(Boolean),
-                    )
-                  }
-                  rows={3}
-                  className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+
+                <StringArrayField
+                  value={value}
+                  maxItems={maxItems}
+                  onChange={(items) => onUpdateSetting(key, items)}
                 />
               </div>
             );
@@ -403,13 +461,29 @@ export function PageBuilderSettings({
           }
 
           if (typeof value === "number") {
+            const numberLimits =
+              key === "columns" &&
+              ["services", "projects", "statistics"].includes(section.type)
+                ? { min: 1, max: 4 }
+                : section.type === "clients-partners" && key === "columns"
+                  ? { min: 1, max: 6 }
+                  : section.type === "projects" && key === "itemLimit"
+                    ? { min: 1, max: 12 }
+                    : section.type === "experience" && key === "itemLimit"
+                      ? { min: 1, max: 20 }
+                      : section.type === "testimonials" && key === "itemLimit"
+                        ? { min: 1, max: 12 }
+                        : null;
             return (
               <div key={key}>
                 <label className="mb-1 block text-xs text-muted-foreground">
                   {formatLabel(key)}
                 </label>
+
                 <input
                   type="number"
+                  min={numberLimits?.min}
+                  max={numberLimits?.max}
                   value={value}
                   onChange={(event) =>
                     onUpdateSetting(key, Number(event.target.value))

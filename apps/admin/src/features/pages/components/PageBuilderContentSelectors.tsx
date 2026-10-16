@@ -152,34 +152,33 @@ function AboutSelector({ section, onUpdateSetting }: Props) {
       )}
 
       {about && (
-        <>
-          <div className="space-y-1">
-            <p className="font-medium">{about.companyName}</p>
-            {about.tagline && (
-              <p className="text-sm text-muted-foreground">{about.tagline}</p>
-            )}
-            {about.introduction && (
-              <p className="text-sm">{about.introduction}</p>
-            )}
-          </div>
-
-          <label className="flex cursor-pointer items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={usePublishedAbout}
-              onChange={(event) =>
-                onUpdateSetting(
-                  section.id,
-                  "usePublishedAbout",
-                  event.currentTarget.checked,
-                )
-              }
-              className="mt-1"
-            />
-            <span>Use published About profile for this section</span>
-          </label>
-        </>
+        <div className="space-y-1">
+          <p className="font-medium">{about.companyName}</p>
+          {about.tagline && (
+            <p className="text-sm text-muted-foreground">{about.tagline}</p>
+          )}
+          {about.introduction && (
+            <p className="text-sm">{about.introduction}</p>
+          )}
+        </div>
       )}
+
+      <label className="flex cursor-pointer items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={usePublishedAbout}
+          disabled={!about}
+          onChange={(event) =>
+            onUpdateSetting(
+              section.id,
+              "usePublishedAbout",
+              event.currentTarget.checked,
+            )
+          }
+          className="mt-1"
+        />
+        <span>Use published About profile for this section</span>
+      </label>
     </div>
   );
 }
