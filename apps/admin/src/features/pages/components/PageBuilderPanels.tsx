@@ -424,13 +424,40 @@ export function PageBuilderSettings({
             const isLongText =
               key.toLowerCase().includes("description") ||
               key.toLowerCase().includes("content");
-
+            const enumOptions =
+              section.type === "hero" && key === "backgroundStyle"
+                ? [
+                    { value: "dark", label: "Dark" },
+                    { value: "surface", label: "Surface" },
+                    { value: "gradient", label: "Gradient" },
+                  ]
+                : section.type === "hero" && key === "textAlignment"
+                  ? [
+                      { value: "left", label: "Left" },
+                      { value: "center", label: "Center" },
+                    ]
+                  : null;
             return (
               <div key={key}>
                 <label className="mb-1 block text-xs text-muted-foreground">
                   {formatLabel(key)}
                 </label>
-                {isLongText ? (
+
+                {enumOptions ? (
+                  <select
+                    value={value}
+                    onChange={(event) =>
+                      onUpdateSetting(key, event.target.value)
+                    }
+                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    {enumOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : isLongText ? (
                   <textarea
                     value={value}
                     onChange={(event) =>
