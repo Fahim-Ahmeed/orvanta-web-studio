@@ -1,6 +1,6 @@
 
 import mongoose from "mongoose";
-
+import { pageService, PageServiceError } from "../../pages/services/page.service";
 import DesignSettings, {
   type DesignTokens,
   type SiteSettings,
@@ -39,6 +39,7 @@ const DEFAULT_SETTINGS: DesignTokens = {
 };
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  homepageSlug: "hero",
   navigation: {
     brandName: "Orvanta",
     logoUrl: "",
@@ -145,7 +146,20 @@ export class DesignSettingsService {
 
     return settings;
   }
+private async validatePublishedHomepageSlug(slug: string): Promise<void> {
+  try {
+    await pageService.getPublishedBySlug(slug);
+  } catch (error) {
+    if (error instanceof PageServiceError && error.statusCode === 404) {
+      throw new DesignSettingsServiceError(
+        `Homepage slug "${slug}" must belong to a published page.`,
+        400,
+      );
+    }
 
+    throw error;
+  }
+}
   async updateDraft(input: unknown) {
     const record =
       typeof input === "object" &&
@@ -190,17 +204,21 @@ export class DesignSettingsService {
     let validatedSiteSettings: SiteSettings | undefined;
 
     if (hasSiteSettings) {
-      const result = validateSiteSettingsInput(siteSettingsInput);
+  const result = validateSiteSettingsInput(siteSettingsInput);
 
-      if (!result.success || !result.data) {
-        throw new DesignSettingsServiceError(
-          result.message ?? "Invalid site settings.",
-          400,
-        );
-      }
+  if (!result.success || !result.data) {
+    throw new DesignSettingsServiceError(
+      result.message ?? "Invalid site settings.",
+      400,
+    );
+  }
 
-      validatedSiteSettings = result.data;
-    }
+  await this.validatePublishedHomepageSlug(
+    result.data.homepageSlug,
+  );
+
+  validatedSiteSettings = result.data;
+}
 
     const current = await this.getAdminSettings();
 
@@ -242,7 +260,9 @@ export class DesignSettingsService {
         400,
       );
     }
-
+await this.validatePublishedHomepageSlug(
+  validatedSiteSettingsResult.data.homepageSlug,
+);
     current.status = "published";
     current.publishedSnapshot = {
       settings: validated,

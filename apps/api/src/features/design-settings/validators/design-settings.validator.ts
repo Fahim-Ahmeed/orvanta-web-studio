@@ -265,6 +265,7 @@ const SITE_LINK_FIELDS = new Set([
   "label",
   "type",
   "target",
+  "pageSlug",
   "visible",
   "displayOrder",
   "openInNewTab",
@@ -297,14 +298,24 @@ function validateSiteLink(
     };
   }
 
-  for (const requiredField of SITE_LINK_FIELDS) {
-    if (!(requiredField in input)) {
-      return {
-        success: false,
-        message: `${field}.${requiredField} is required.`,
-      };
-    }
+ const requiredLinkFields = [
+  "id",
+  "label",
+  "type",
+  "target",
+  "visible",
+  "displayOrder",
+  "openInNewTab",
+];
+
+for (const requiredField of requiredLinkFields) {
+  if (!(requiredField in input)) {
+    return {
+      success: false,
+      message: `${field}.${requiredField} is required.`,
+    };
   }
+}
 
   const idError = validateNonEmptyString(input.id, `${field}.id`, 100);
   if (idError) return { success: false, message: idError };
@@ -375,7 +386,22 @@ function validateSiteLink(
       };
     }
   }
+let pageSlug: string | undefined;
 
+if (input.pageSlug !== undefined) {
+  if (
+    typeof input.pageSlug !== "string" ||
+    (input.pageSlug !== "" &&
+      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.pageSlug))
+  ) {
+    return {
+      success: false,
+      message: `${field}.pageSlug must be empty or a valid page slug.`,
+    };
+  }
+
+  pageSlug = input.pageSlug.trim();
+}
   if (typeof input.visible !== "boolean") {
     return {
       success: false,
@@ -405,6 +431,7 @@ function validateSiteLink(
       label: (input.label as string).trim(),
       type: input.type,
       target,
+      ...(pageSlug !== undefined ? { pageSlug } : {}),
       visible: input.visible,
       displayOrder: input.displayOrder as number,
       openInNewTab: input.openInNewTab,
@@ -531,13 +558,28 @@ export function validateSiteSettingsInput(
 ): ValidationResult<SiteSettings> {
   if (
     !isRecord(input) ||
-    !hasOnlyAllowedFields(input, new Set(["navigation", "footer"]))
+    !hasOnlyAllowedFields(input, new Set(["homepageSlug", "navigation", "footer"]))
   ) {
     return {
       success: false,
       message: "Site settings must contain only navigation and footer.",
     };
   }
+
+  const homepageSlug =
+    input.homepageSlug === undefined ? "hero" : input.homepageSlug;
+
+  if (
+    typeof homepageSlug !== "string" ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(homepageSlug)
+  ) {
+    return {
+      success: false,
+      message:
+        "homepageSlug must contain lowercase letters, numbers, and single hyphens only.",
+    };
+  }
+
 
   const navigation = input.navigation;
   const footer = input.footer;
@@ -655,6 +697,7 @@ export function validateSiteSettingsInput(
   return {
     success: true,
     data: {
+      homepageSlug,
       navigation: {
         brandName: (navigation.brandName as string).trim(),
         logoUrl: (navigation.logoUrl as string).trim(),

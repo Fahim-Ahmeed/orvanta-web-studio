@@ -34,6 +34,7 @@ export interface SiteLink {
   label: string;
   type: SiteLinkType;
   target: string;
+  pageSlug?: string;
   visible: boolean;
   displayOrder: number;
   openInNewTab: boolean;
@@ -47,7 +48,9 @@ export interface FooterColumn {
   visible: boolean;
 }
 
+
 export interface SiteSettings {
+  homepageSlug: string;
   navigation: {
     brandName: string;
     logoUrl: string;
@@ -62,6 +65,7 @@ export interface SiteSettings {
     socialLinks: SiteLink[];
   };
 }
+
 export interface PublishedDesignSnapshot {
   settings: DesignTokens;
   siteSettings?: SiteSettings;

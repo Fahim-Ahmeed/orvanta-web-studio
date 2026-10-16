@@ -119,6 +119,12 @@ const siteLinkSchema = new Schema(
       required: true,
     },
     target: { type: String, required: true, trim: true, maxlength: 2048 },
+    pageSlug: {
+  type: String,
+  trim: true,
+  lowercase: true,
+  match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+},
     visible: { type: Boolean, required: true, default: true },
     displayOrder: { type: Number, required: true, min: 0, default: 0 },
     openInNewTab: { type: Boolean, required: true, default: false },
@@ -139,6 +145,14 @@ const footerColumnSchema = new Schema(
 
 const siteSettingsSchema = new Schema(
   {
+      homepageSlug: {
+      type: String,
+      required: true,
+      trim: true,
+      lowercase: true,
+      default: "hero",
+      match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    },
     navigation: {
       brandName: {
         type: String,
@@ -262,6 +276,7 @@ export interface SiteLink {
   label: string;
   type: SiteLinkType;
   target: string;
+  pageSlug?: string;
   visible: boolean;
   displayOrder: number;
   openInNewTab: boolean;
@@ -282,6 +297,7 @@ export interface SiteSettings {
     visible: boolean;
     items: SiteLink[];
   };
+  homepageSlug: string;
   footer: {
     visible: boolean;
     description: string;

@@ -70,6 +70,7 @@ export interface SiteLink {
   label: string;
   type: SiteLinkType;
   target: string;
+  pageSlug?: string;
   visible: boolean;
   displayOrder: number;
   openInNewTab: boolean;
@@ -83,7 +84,9 @@ export interface FooterColumn {
   visible: boolean;
 }
 
+
 export interface SiteSettings {
+  homepageSlug: string;
   navigation: {
     brandName: string;
     logoUrl: string;
@@ -99,6 +102,7 @@ export interface SiteSettings {
   };
 }
 
+
 export interface PublishedDesignSettings {
   settings: DesignTokens;
   siteSettings?: SiteSettings;
@@ -111,7 +115,7 @@ export interface PublishedDesignSettingsResponse {
   data: PublishedDesignSettings;
 }
 
-export interface PublicListResponse<T> {
+export interface PublicListResponse {
   success: true;
   [key: string]: unknown;
   pagination?: {

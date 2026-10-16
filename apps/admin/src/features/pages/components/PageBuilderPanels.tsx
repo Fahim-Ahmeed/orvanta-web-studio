@@ -518,18 +518,13 @@ export function PageBuilderSettings({
           }
           className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
         >
-          {[
-            "none",
-            "fade-up",
-            "fade-in",
-            "stagger",
-            "float",
-            "parallax-subtle",
-          ].map((preset) => (
-            <option key={preset} value={preset}>
-              {formatLabel(preset)}
-            </option>
-          ))}
+          {["none", "fade", "fade-up", "slide-left", "slide-right", "zoom"].map(
+            (preset) => (
+              <option key={preset} value={preset}>
+                {formatLabel(preset)}
+              </option>
+            ),
+          )}
         </select>
       </div>
 

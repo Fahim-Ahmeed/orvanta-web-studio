@@ -62,9 +62,11 @@ type SectionDefinition = {
 
 const commonAnimationPresets = [
   "none",
+  "fade",
   "fade-up",
-  "fade-in",
-  "stagger",
+  "slide-left",
+  "slide-right",
+  "zoom",
 ] as const;
 
 const textField = (
@@ -115,11 +117,7 @@ export const SECTION_REGISTRY = {
       backgroundStyle: enumField(["dark", "surface", "gradient"]),
       textAlignment: enumField(["left", "center"]),
     },
-    animationPresets: [
-      ...commonAnimationPresets,
-      "float",
-      "parallax-subtle",
-    ],
+    animationPresets: [...commonAnimationPresets],
   },
 
   highlights: {

@@ -13,6 +13,7 @@ import {
 } from "@/features/design-settings/api/designSettingsApi";
 import SiteSettingsEditor from "@/features/design-settings/components/SiteSettingsEditor";
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  homepageSlug: "hero",
   navigation: {
     brandName: "Orvanta",
     logoUrl: "",

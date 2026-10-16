@@ -1,7 +1,9 @@
 
 import mongoose from "mongoose";
-
-import Page from "../models/page.model";
+import { Media } from "../../media/models/media.model";
+import Page, {
+  type PageSectionDocument,
+} from "../models/page.model";
 import {
   validatePage,
   type ValidatedPage,
@@ -259,29 +261,85 @@ async publish(id: string) {
     return page;
   }
 
-  async getPublishedBySlug(slug: string) {
-  const normalizedSlug = slug.trim().toLowerCase();
+   async getPublishedBySlug(slug: string) {
+    const normalizedSlug = slug.trim().toLowerCase();
 
-  const page = await Page.findOne({
-    "publishedSnapshot.slug": normalizedSlug,
-    status: "published",
-    publishedSnapshot: { $ne: null },
-  })
-    .select("publishedSnapshot")
-    .lean();
+    const page = await Page.findOne({
+      "publishedSnapshot.slug": normalizedSlug,
+      status: "published",
+      publishedSnapshot: { $ne: null },
+    })
+      .select("publishedSnapshot")
+      .lean();
 
-  if (!page?.publishedSnapshot) {
-    throw new PageServiceError("Published page not found.", 404);
-  }
-
-  return {
-    title: page.publishedSnapshot.title,
-    slug: page.publishedSnapshot.slug,
-    sections: page.publishedSnapshot.sections,
-    version: page.publishedSnapshot.version,
-    publishedAt: page.publishedSnapshot.publishedAt,
-  };
+    if (!page?.publishedSnapshot) {
+      throw new PageServiceError("Published page not found.", 404);
     }
+
+   const sections = (
+  page.publishedSnapshot.sections ?? []
+) as PageSectionDocument[];
+
+    // Collect valid media IDs from published section settings.
+    const mediaIds = [
+      ...new Set(
+        sections
+          .map((section) => section.settings?.mediaId)
+          .filter(
+            (id): id is string =>
+              typeof id === "string" &&
+              mongoose.isValidObjectId(id),
+          ),
+      ),
+    ];
+
+    // Resolve only image assets belonging to the Orvanta media library.
+    const mediaRecords = mediaIds.length
+      ? await Media.find({
+          _id: { $in: mediaIds },
+          folder: { $regex: /^orvanta(?:\/|$)/ },
+          resourceType: "image",
+        })
+          .select("_id secureUrl displayName altText")
+          .lean()
+      : [];
+
+    const mediaById = new Map(
+      mediaRecords.map((media) => [
+        String(media._id),
+        {
+          url: media.secureUrl,
+          altText: media.altText ?? "",
+          displayName: media.displayName ?? "",
+        },
+      ]),
+    );
+
+    const resolvedSections = sections.map((section) => {
+      const mediaId = section.settings?.mediaId;
+
+      const resolvedMedia =
+        typeof mediaId === "string"
+          ? mediaById.get(mediaId) ?? null
+          : null;
+
+      return {
+        ...section,
+        settings: {
+          ...section.settings,
+          resolvedMedia,
+        },
+      };
+    });
+
+    return {
+      title: page.publishedSnapshot.title,
+      slug: page.publishedSnapshot.slug,
+      sections: resolvedSections,
+      version: page.publishedSnapshot.version,
+      publishedAt: page.publishedSnapshot.publishedAt,
+    };
+  }
 }
 
 export const pageService = new PageService();

@@ -1,12 +1,16 @@
 ﻿import { notFound } from "next/navigation";
+import Link from "next/link";
+
 import { PublicApiError } from "@/lib/api";
 import { getPublishedContent } from "@/lib/content-data";
 import { getPublishedDesignSettings, getPublishedPage } from "@/lib/site-data";
 import type { SiteLink, SiteSettings } from "@/lib/types";
+
 import { SectionRenderer } from "@/components/page-builder/section-renderer";
 import { SiteTheme } from "@/components/site-theme";
-import Link from "next/link";
+
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  homepageSlug: "hero",
   navigation: {
     brandName: "Orvanta",
     logoUrl: "",
@@ -59,33 +63,48 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   },
 };
 
-function getLinkHref(link: SiteLink, currentSlug: string): string {
+function getLinkHref(
+  link: SiteLink,
+  currentSlug: string,
+  homepageSlug: string,
+): string {
   if (link.type === "external") {
     return link.target;
   }
 
   if (link.type === "page") {
-    return link.target === "home" || link.target === "hero"
+    return link.target === "home" || link.target === homepageSlug
       ? "/"
       : `/${link.target}`;
   }
 
-  const section = `#${link.target}`;
+  // Legacy section links without pageSlug continue targeting the homepage.
+  const targetPageSlug = link.pageSlug || homepageSlug;
+  const section = `#${encodeURIComponent(link.target)}`;
 
-  // The published homepage currently uses the "hero" slug.
-  return currentSlug === "hero" ? section : `/${section}`;
+  // Same-page section navigation.
+  if (currentSlug === targetPageSlug) {
+    return section;
+  }
+
+  // Homepage section or a section on another published page.
+  const targetPath =
+    targetPageSlug === homepageSlug ? "/" : `/${targetPageSlug}`;
+
+  return `${targetPath}${section}`;
 }
 
 function SiteLinkElement({
   link,
   currentSlug,
+  homepageSlug,
 }: {
   link: SiteLink;
   currentSlug: string;
+  homepageSlug: string;
 }) {
-  const href = getLinkHref(link, currentSlug);
+  const href = getLinkHref(link, currentSlug, homepageSlug);
   const newTab = link.openInNewTab || link.type === "external";
-
   const className = "transition-opacity hover:opacity-70";
 
   if (link.type === "external") {
@@ -116,9 +135,11 @@ function SiteLinkElement({
 function SiteNavbar({
   settings,
   currentSlug,
+  homepageSlug,
 }: {
   settings: SiteSettings["navigation"];
   currentSlug: string;
+  homepageSlug: string;
 }) {
   if (!settings.visible) return null;
 
@@ -152,6 +173,7 @@ function SiteNavbar({
                 key={link.id}
                 link={link}
                 currentSlug={currentSlug}
+                homepageSlug={homepageSlug}
               />
             ))}
           </div>
@@ -164,9 +186,11 @@ function SiteNavbar({
 function SiteFooter({
   settings,
   currentSlug,
+  homepageSlug,
 }: {
   settings: SiteSettings["footer"];
   currentSlug: string;
+  homepageSlug: string;
 }) {
   if (!settings.visible) return null;
 
@@ -210,6 +234,7 @@ function SiteFooter({
                       key={link.id}
                       link={link}
                       currentSlug={currentSlug}
+                      homepageSlug={homepageSlug}
                     />
                   ))}
                 </section>
@@ -225,6 +250,7 @@ function SiteFooter({
                 key={link.id}
                 link={link}
                 currentSlug={currentSlug}
+                homepageSlug={homepageSlug}
               />
             ))}
           </nav>
@@ -256,18 +282,27 @@ export async function SitePage({ slug }: { slug: string }) {
 
   const tokens = designSettings?.settings ?? null;
   const siteSettings = designSettings?.siteSettings ?? DEFAULT_SITE_SETTINGS;
+  const homepageSlug = siteSettings.homepageSlug || "hero";
 
   const content = await getPublishedContent();
 
   return (
     <SiteTheme tokens={tokens}>
-      <SiteNavbar settings={siteSettings.navigation} currentSlug={page.slug} />
+      <SiteNavbar
+        settings={siteSettings.navigation}
+        currentSlug={page.slug}
+        homepageSlug={homepageSlug}
+      />
 
       <main>
         <SectionRenderer sections={page.sections} content={content} />
       </main>
 
-      <SiteFooter settings={siteSettings.footer} currentSlug={page.slug} />
+      <SiteFooter
+        settings={siteSettings.footer}
+        currentSlug={page.slug}
+        homepageSlug={homepageSlug}
+      />
     </SiteTheme>
   );
 }

@@ -1,8 +1,20 @@
-﻿const API_BASE_URL = (
+﻿
+const configuredApiUrl =
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:5000"
-).replace(/\/+$/, "");
+  (process.env.NODE_ENV === "development"
+    ? "http://localhost:5000"
+    : undefined);
+
+if (!configuredApiUrl) {
+  throw new Error(
+    "Missing API_URL or NEXT_PUBLIC_API_URL configuration.",
+  );
+}
+
+const API_BASE_URL = configuredApiUrl
+  .replace(/\/+$/, "")
+  .replace(/\/api$/, "");
 
 export class PublicApiError extends Error {
   constructor(
