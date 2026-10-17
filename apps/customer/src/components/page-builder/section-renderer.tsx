@@ -1,6 +1,15 @@
 ﻿import type { ReactNode } from "react";
 import type { PageSection } from "@/lib/types";
+import { ServicesSection } from "@/components/page-builder/sections/services-section";
 import type { PublicContent, ContentItem } from "@/lib/content-data";
+import { ProjectsSection } from "@/components/page-builder/sections/projects-section";
+import { SkillsSection } from "@/components/page-builder/sections/skills-section";
+import { ProcessSection } from "@/components/page-builder/sections/process-section";
+import { ClientsPartnersSection } from "@/components/page-builder/sections/clients-partners-section";
+import { ExperienceSection } from "@/components/page-builder/sections/experience-section";
+import { TestimonialsSection } from "@/components/page-builder/sections/testimonials-section";
+import { FAQSection } from "@/components/page-builder/sections/faq-section";
+import { StatisticsSection } from "@/components/page-builder/sections/statistics-section";
 import Link from "next/link";
 import Image from "next/image";
 import { SectionReveal } from "@/components/page-builder/section-reveal";
@@ -325,43 +334,43 @@ function SectionContent({
 
       return (
         <div
-          className={`grid items-center gap-8 ${
+          className={`grid items-center gap-8 md:gap-12 ${
             media ? "md:grid-cols-2" : "grid-cols-1"
           }`}
         >
-          <div>
+          <div className="min-w-0">
             <SectionHeading title={aboutTitle} description={aboutDescription} />
 
-            {aboutText ? (
-              <p className="whitespace-pre-line leading-7 text-[var(--site-muted)]">
+            {aboutText && (
+              <div className="mt-5 whitespace-pre-line text-base leading-8 text-[var(--site-muted)]">
                 {aboutText}
-              </p>
-            ) : null}
+              </div>
+            )}
           </div>
 
-          {media ? (
-            <MediaImage
-              media={media}
-              className="aspect-[4/3] w-full"
-              sizes="(max-width: 768px) 100vw, 50vw"
-            />
-          ) : (
-            <div className="rounded-2xl bg-[var(--site-surface)] p-6 text-[var(--site-muted)]">
-              {aboutText || "Learn more about our work and approach."}
+          {media && (
+            <div className="min-w-0">
+              <MediaImage
+                media={media}
+                className="aspect-[4/3] w-full"
+                sizes="(max-width: 768px) 100vw, 50vw"
+              />
             </div>
           )}
         </div>
       );
     }
+
     case "services":
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards
+          <ServicesSection
             items={selectItems(
               content.services ?? [],
               getStringArray(settings, "serviceIds"),
             )}
+            variant={section.variant}
             columns={getNumber(settings, "columns", 3)}
           />
         </>
@@ -371,12 +380,17 @@ function SectionContent({
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards
+          <SkillsSection
             items={selectItems(
               content.skills ?? [],
               getStringArray(settings, "skillIds"),
             )}
-            columns={section.variant === "compact" ? 4 : 3}
+            variant={section.variant}
+            columns={getNumber(
+              settings,
+              "columns",
+              section.variant === "compact" ? 4 : 3,
+            )}
           />
         </>
       );
@@ -385,13 +399,16 @@ function SectionContent({
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards
+          <ProjectsSection
             items={selectItems(
               content.projects ?? [],
               getStringArray(settings, "projectIds"),
-            ).slice(0, getNumber(settings, "itemLimit", 6))}
+            ).slice(
+              0,
+              Math.max(0, Math.floor(getNumber(settings, "itemLimit", 6))),
+            )}
+            variant={section.variant}
             columns={getNumber(settings, "columns", 3)}
-            showProjectImages
           />
         </>
       );
@@ -400,25 +417,42 @@ function SectionContent({
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards
+          <ProcessSection
             items={selectItems(
               content.workProcess ?? [],
               getStringArray(settings, "stepIds"),
             )}
+            variant={section.variant}
           />
         </>
       );
-
     case "experience":
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards
+          <ExperienceSection
             items={selectItems(
               content.experiences ?? [],
               getStringArray(settings, "experienceIds"),
-            ).slice(0, getNumber(settings, "itemLimit", 6))}
-            columns={section.variant === "cards" ? 3 : 2}
+            ).slice(
+              0,
+              Math.max(0, Math.floor(getNumber(settings, "itemLimit", 6))),
+            )}
+            variant={section.variant}
+          />
+        </>
+      );
+    case "clients-partners":
+      return (
+        <>
+          <SectionHeading title={title} description={description} />
+          <ClientsPartnersSection
+            items={selectItems(
+              content.clientsPartners ?? [],
+              getStringArray(settings, "clientPartnerIds"),
+            )}
+            variant={section.variant}
+            columns={getNumber(settings, "columns", 4)}
           />
         </>
       );
@@ -427,12 +461,15 @@ function SectionContent({
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards
+          <TestimonialsSection
             items={selectItems(
               content.testimonials ?? [],
               getStringArray(settings, "testimonialIds"),
-            ).slice(0, getNumber(settings, "itemLimit", 6))}
-            columns={section.variant === "carousel" ? 1 : 2}
+            ).slice(
+              0,
+              Math.max(0, Math.floor(getNumber(settings, "itemLimit", 6))),
+            )}
+            variant={section.variant}
           />
         </>
       );
@@ -441,58 +478,26 @@ function SectionContent({
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <div
-            className={
-              section.variant === "two-column"
-                ? "grid gap-4 md:grid-cols-2"
-                : "grid gap-4"
-            }
-          >
-            {selectItems(
+          <FAQSection
+            items={selectItems(
               content.faqs ?? [],
               getStringArray(settings, "faqIds"),
-            ).map((faq, index) => (
-              <details
-                key={readText(faq, ["_id", "id"]) || `faq-${index}`}
-                className="rounded-xl border border-[var(--site-border)] p-5"
-              >
-                <summary className="cursor-pointer font-semibold">
-                  {readText(faq, ["question", "title"], "Question")}
-                </summary>
-
-                <p className="mt-3 whitespace-pre-line text-sm leading-6 text-[var(--site-muted)]">
-                  {readText(faq, ["answer", "description", "content"])}
-                </p>
-              </details>
-            ))}
-          </div>
+            )}
+            variant={section.variant}
+            allowMultipleOpen={settings.allowMultipleOpen === true}
+          />
         </>
       );
-
     case "statistics":
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards
+          <StatisticsSection
             items={selectItems(
               content.statistics ?? [],
               getStringArray(settings, "statisticIds"),
             )}
             columns={getNumber(settings, "columns", 3)}
-          />
-        </>
-      );
-
-    case "clients-partners":
-      return (
-        <>
-          <SectionHeading title={title} description={description} />
-          <ContentCards
-            items={selectItems(
-              content.clientsPartners ?? [],
-              getStringArray(settings, "clientPartnerIds"),
-            )}
-            columns={getNumber(settings, "columns", 4)}
           />
         </>
       );
