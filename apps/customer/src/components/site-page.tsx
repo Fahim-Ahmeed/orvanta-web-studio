@@ -1,4 +1,4 @@
-﻿import { notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 
 import { PublicApiError } from "@/lib/api";
@@ -8,6 +8,7 @@ import type { SiteLink, SiteSettings } from "@/lib/types";
 
 import { SectionRenderer } from "@/components/page-builder/section-renderer";
 import { SiteTheme } from "@/components/site-theme";
+import { SiteNavbar } from "@/components/site-navbar";
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   homepageSlug: "hero",
@@ -129,57 +130,6 @@ function SiteLinkElement({
     >
       {link.label}
     </Link>
-  );
-}
-
-function SiteNavbar({
-  settings,
-  currentSlug,
-  homepageSlug,
-}: {
-  settings: SiteSettings["navigation"];
-  currentSlug: string;
-  homepageSlug: string;
-}) {
-  if (!settings.visible) return null;
-
-  const items = [...settings.items]
-    .filter((item) => item.visible)
-    .sort((a, b) => a.displayOrder - b.displayOrder);
-
-  return (
-    <header className="border-b border-[var(--site-border)]">
-      <nav className="mx-auto flex max-w-[var(--site-container-width)] items-center justify-between gap-4 px-5 py-5">
-        <Link
-          href="/"
-          className="flex items-center gap-3 text-xl font-bold tracking-tight"
-        >
-          {settings.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={settings.logoUrl}
-              alt={settings.brandName || "Brand"}
-              className="max-h-10 max-w-40 object-contain"
-            />
-          ) : (
-            settings.brandName || "Orvanta"
-          )}
-        </Link>
-
-        {items.length > 0 ? (
-          <div className="flex flex-wrap gap-5 text-sm font-medium">
-            {items.map((link) => (
-              <SiteLinkElement
-                key={link.id}
-                link={link}
-                currentSlug={currentSlug}
-                homepageSlug={homepageSlug}
-              />
-            ))}
-          </div>
-        ) : null}
-      </nav>
-    </header>
   );
 }
 

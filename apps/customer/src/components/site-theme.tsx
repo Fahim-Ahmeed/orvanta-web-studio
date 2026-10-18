@@ -1,6 +1,6 @@
 ﻿import type { CSSProperties, ReactNode } from "react";
 import type { DesignTokens } from "@/lib/types";
-
+import { getContrastingTextColor } from "@/lib/color-contrast";
 const DEFAULT_TOKENS: DesignTokens = {
   typography: {
     bodyFont: "geist",
@@ -51,6 +51,7 @@ export function SiteTheme({
     "--site-container-width": `${design.spacing.containerMaxWidth}px`,
     "--site-base-font-size": `${design.typography.baseFontSize}px`,
     "--site-line-height": String(design.typography.lineHeight),
+    "--site-primary-foreground": getContrastingTextColor(design.colors.primary),
   } as CSSProperties;
 
   return (

@@ -263,6 +263,8 @@ export function validateDesignSettingsInput(
 const SITE_LINK_FIELDS = new Set([
   "id",
   "label",
+  "icon",
+  "iconUrl",
   "type",
   "target",
   "pageSlug",
@@ -333,7 +335,25 @@ for (const requiredField of requiredLinkFields) {
       message: `${field}.type must be section, page, or external.`,
     };
   }
+const icon = input.icon === undefined ? "" : input.icon;
+const iconUrl = input.iconUrl === undefined ? "" : input.iconUrl;
 
+if (typeof icon !== "string" || icon.length > 40) {
+  return {
+    success: false,
+    message: `${field}.icon must be a string of at most 40 characters.`,
+  };
+}
+
+if (
+  typeof iconUrl !== "string" ||
+  iconUrl.length > 2048
+) {
+  return {
+    success: false,
+    message: `${field}.iconUrl must be a string of at most 2048 characters.`,
+  };
+}
   const targetError = validateNonEmptyString(
     input.target,
     `${field}.target`,
@@ -425,18 +445,20 @@ if (input.pageSlug !== undefined) {
   if (orderError) return { success: false, message: orderError };
 
   return {
-    success: true,
-    data: {
-      id: (input.id as string).trim(),
-      label: (input.label as string).trim(),
-      type: input.type,
-      target,
-      ...(pageSlug !== undefined ? { pageSlug } : {}),
-      visible: input.visible,
-      displayOrder: input.displayOrder as number,
-      openInNewTab: input.openInNewTab,
-    },
-  };
+  success: true,
+  data: {
+    id: (input.id as string).trim(),
+    label: (input.label as string).trim(),
+    icon: icon.trim(),
+    iconUrl: iconUrl.trim(),
+    type: input.type,
+    target,
+    ...(pageSlug !== undefined ? { pageSlug } : {}),
+    visible: input.visible,
+    displayOrder: input.displayOrder as number,
+    openInNewTab: input.openInNewTab,
+  },
+};
 }
 
 function validateSiteLinks(

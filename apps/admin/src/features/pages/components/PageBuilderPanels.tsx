@@ -350,15 +350,102 @@ export function PageBuilderPreview({
 
                     {section.type === "highlights" &&
                       Array.isArray(section.settings.items) && (
-                        <ul className="mt-4 list-inside list-disc text-sm">
-                          {(section.settings.items as string[]).map(
-                            (item, itemIndex) => (
-                              <li key={`${item}-${itemIndex}`}>{item}</li>
-                            ),
-                          )}
-                        </ul>
+                        <div
+                          className={
+                            section.variant === "inline"
+                              ? "mt-5 flex flex-wrap gap-2"
+                              : "mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                          }
+                        >
+                          {(section.settings.items as string[])
+                            .filter((item) => typeof item === "string" && item.trim())
+                            .slice(0, 8)
+                            .map((item, itemIndex) =>
+                              section.variant === "inline" ? (
+                                <div
+                                  key={`${item}-${itemIndex}`}
+                                  className="flex min-w-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium"
+                                  style={{ borderColor: colors?.border ?? "#E2E8F0" }}
+                                >
+                                  <span
+                                    className="flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
+                                    style={{
+                                      backgroundColor: colors?.surface ?? "#F1F5F9",
+                                      color: colors?.primary ?? "#2563EB",
+                                    }}
+                                  >
+                                    {itemIndex + 1}
+                                  </span>
+                                  <span className="break-words">{item}</span>
+                                </div>
+                              ) : (
+                                <article
+                                  key={`${item}-${itemIndex}`}
+                                  className="min-w-0 rounded-xl border p-4"
+                                  style={{
+                                    borderColor: colors?.border ?? "#E2E8F0",
+                                    backgroundColor: colors?.surface ?? "#F8FAFC",
+                                  }}
+                                >
+                                  <span
+                                    className="mb-3 flex size-8 items-center justify-center rounded-lg text-xs font-bold"
+                                    style={{
+                                      backgroundColor: colors?.background ?? "#FFFFFF",
+                                      color: colors?.primary ?? "#2563EB",
+                                    }}
+                                  >
+                                    {String(itemIndex + 1).padStart(2, "0")}
+                                  </span>
+                                  <p className="break-words text-sm font-semibold">{item}</p>
+                                  <div
+                                    className="mt-3 h-1 w-12 rounded-full"
+                                    style={{ backgroundColor: colors?.primary ?? "#2563EB" }}
+                                  />
+                                </article>
+                              ),
+                            )}
+                        </div>
                       )}
 
+                    {section.type === "about" && (
+                      <div
+                        className={
+                          section.variant === "editorial"
+                            ? "mt-5 grid gap-4"
+                            : "mt-5 grid gap-4 sm:grid-cols-2"
+                        }
+                      >
+                        <div className="min-w-0">
+                          <div
+                            className="h-2 w-20 rounded-full"
+                            style={{ backgroundColor: colors?.primary ?? "#2563EB" }}
+                          />
+                          <div className="mt-4 space-y-2">
+                            <div className="h-2 w-full max-w-md rounded-full opacity-20"
+                              style={{ backgroundColor: colors?.foreground ?? "#0F172A" }} />
+                            <div className="h-2 w-5/6 rounded-full opacity-20"
+                              style={{ backgroundColor: colors?.foreground ?? "#0F172A" }} />
+                            <div className="h-2 w-2/3 rounded-full opacity-20"
+                              style={{ backgroundColor: colors?.foreground ?? "#0F172A" }} />
+                          </div>
+                        </div>
+                        <div
+                          className={
+                            section.variant === "editorial"
+                              ? "mt-2 aspect-[16/5] rounded-xl border border-dashed"
+                              : "aspect-[4/3] rounded-xl border border-dashed"
+                          }
+                          style={{
+                            borderColor: colors?.border ?? "#CBD5E1",
+                            backgroundColor: colors?.surface ?? "#F8FAFC",
+                          }}
+                        >
+                          <div className="flex h-full items-center justify-center text-xs opacity-60">
+                            Media preview
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     <div className="mt-5 flex flex-wrap gap-2">
                       <span className="rounded-full border border-current/20 px-2 py-1 text-xs">
                         {section.variant}

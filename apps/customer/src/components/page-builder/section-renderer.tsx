@@ -202,85 +202,162 @@ function SectionContent({
       const gradient = getText(settings, "backgroundStyle") === "gradient";
       const textCentered =
         centered || getText(settings, "textAlignment") === "center";
+      const hasSideMedia = Boolean(media && (split || visual));
 
-      const layoutClass =
-        media && (split || visual)
-          ? "grid items-center gap-10 lg:grid-cols-2"
-          : "flex flex-col gap-8";
+      const layoutClass = hasSideMedia
+        ? "grid items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12"
+        : "flex flex-col gap-8";
+
+      const heroBackground = dark
+        ? "bg-slate-950 text-white"
+        : gradient
+          ? "bg-gradient-to-br from-[var(--site-surface)] via-[var(--site-background)] to-[var(--site-surface)]"
+          : "bg-[var(--site-surface)]";
 
       return (
         <div
-          className={`overflow-hidden rounded-3xl px-6 py-16 sm:px-12 sm:py-24 ${
-            dark
-              ? "bg-slate-950 text-white"
-              : gradient
-                ? "bg-gradient-to-br from-[var(--site-surface)] to-[var(--site-background)]"
-                : "bg-[var(--site-surface)]"
-          }`}
+          className={`relative isolate overflow-hidden rounded-3xl border border-white/[0.06] px-6 py-14 shadow-2xl shadow-black/10 sm:px-10 sm:py-20 lg:px-12 lg:py-24 ${heroBackground}`}
         >
+          {dark ? (
+            <>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-24 -top-28 -z-10 size-96 rounded-full bg-emerald-400/[0.10] blur-[100px]"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-40 left-1/4 -z-10 size-80 rounded-full bg-cyan-500/[0.07] blur-[100px]"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -z-10 opacity-[0.10]"
+                style={{
+                  backgroundImage:
+                    "radial-gradient(rgba(255,255,255,0.35) 0.7px, transparent 0.7px)",
+                  backgroundSize: "24px 24px",
+                }}
+              />
+            </>
+          ) : null}
+
           <div className={layoutClass}>
             <div
-              className={
-                textCentered && !(media && (split || visual))
-                  ? "mx-auto w-full max-w-3xl text-center"
-                  : "w-full"
-              }
+              className={`relative z-10 w-full ${
+                textCentered && !hasSideMedia
+                  ? "mx-auto max-w-3xl text-center"
+                  : ""
+              }`}
             >
               {getText(settings, "eyebrow") ? (
-                <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-[var(--site-accent)]">
+                <p className="mb-5 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-[var(--site-accent)] sm:text-sm">
+                  <span
+                    aria-hidden="true"
+                    className="size-2 rounded-full bg-[var(--site-accent)] shadow-[0_0_12px_var(--site-accent)]"
+                  />
                   {getText(settings, "eyebrow")}
                 </p>
               ) : null}
 
-              <h1 className="text-4xl font-bold tracking-tight sm:text-6xl">
+              <h1
+                className={`max-w-3xl text-4xl font-bold leading-[1.08] tracking-[-0.045em] sm:text-5xl lg:text-6xl xl:text-7xl ${
+                  textCentered && !hasSideMedia ? "mx-auto" : ""
+                }`}
+              >
                 {title || "Build Something Exceptional"}
               </h1>
 
               {description ? (
-                <p className="mt-6 whitespace-pre-line text-lg leading-8 opacity-80">
+                <p
+                  className={`mt-6 max-w-xl whitespace-pre-line text-base leading-7 sm:text-lg sm:leading-8 ${
+                    dark ? "text-slate-300" : "text-[var(--site-muted)]"
+                  } ${textCentered && !hasSideMedia ? "mx-auto" : ""}`}
+                >
                   {description}
                 </p>
               ) : null}
 
               <div
                 className={`mt-8 flex flex-wrap gap-3 ${
-                  textCentered && !(media && (split || visual))
-                    ? "justify-center"
-                    : ""
+                  textCentered && !hasSideMedia ? "justify-center" : ""
                 }`}
               >
                 <Link
                   href={getText(settings, "primaryCtaHref", "/contact")}
-                  className="rounded-full bg-[var(--site-primary)] px-6 py-3 text-sm font-semibold text-white"
+                  className="inline-flex min-h-12 items-center justify-center rounded-full bg-[var(--site-primary)] px-6 py-3 text-sm font-semibold text-[var(--site-primary-foreground)] shadow-lg shadow-emerald-950/15 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--site-primary)]"
                 >
                   {getText(settings, "primaryCtaLabel", "Start a Project")}
+                  <span aria-hidden="true" className="ml-2 text-base">
+                    ↗
+                  </span>
                 </Link>
 
                 <Link
                   href={getText(settings, "secondaryCtaHref", "/projects")}
-                  className="rounded-full border border-[var(--site-border)] px-6 py-3 text-sm font-semibold"
+                  className={`inline-flex min-h-12 items-center justify-center rounded-full border px-6 py-3 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--site-primary)] ${
+                    dark
+                      ? "border-white/15 bg-white/[0.03] text-white hover:border-white/30 hover:bg-white/[0.08]"
+                      : "border-[var(--site-border)] hover:bg-[var(--site-surface)]"
+                  }`}
                 >
                   {getText(settings, "secondaryCtaLabel", "View Our Work")}
                 </Link>
               </div>
             </div>
 
-            {media && (split || visual) ? (
-              <MediaImage
-                media={media}
-                className="aspect-[4/3] w-full"
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                priority
-              />
+            {hasSideMedia && media ? (
+              <div className="relative w-full lg:pl-2">
+                <div
+                  aria-hidden="true"
+                  className={`absolute -inset-3 rounded-[2rem] blur-2xl ${
+                    dark ? "bg-emerald-400/[0.08]" : "bg-black/[0.04]"
+                  }`}
+                />
+                <div
+                  className={`relative overflow-hidden rounded-2xl border p-1.5 shadow-2xl sm:rounded-3xl ${
+                    dark
+                      ? "border-white/10 bg-white/[0.04] shadow-black/30"
+                      : "border-[var(--site-border)] bg-[var(--site-background)] shadow-black/10"
+                  }`}
+                >
+                  <MediaImage
+                    media={media}
+                    className="aspect-[4/3] w-full rounded-xl sm:rounded-2xl"
+                    sizes="(max-width: 1024px) 100vw, 55vw"
+                    priority
+                  />
+                </div>
+                {dark ? (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-3 -right-3 -z-10 size-24 rounded-full border border-emerald-400/20"
+                  />
+                ) : null}
+              </div>
             ) : null}
           </div>
 
           {media && centered ? (
-            <MediaImage
-              media={media}
-              className="mx-auto mt-10 aspect-[16/9] w-full max-w-4xl"
-              sizes="(max-width: 768px) 100vw, 896px"
-            />
+            <div className="relative mx-auto mt-10 max-w-5xl">
+              <div
+                aria-hidden="true"
+                className={`absolute -inset-3 rounded-3xl blur-2xl ${
+                  dark ? "bg-emerald-400/[0.08]" : "bg-black/[0.04]"
+                }`}
+              />
+              <div
+                className={`relative overflow-hidden rounded-2xl border p-1.5 shadow-2xl sm:rounded-3xl ${
+                  dark
+                    ? "border-white/10 bg-white/[0.04]"
+                    : "border-[var(--site-border)]"
+                }`}
+              >
+                <MediaImage
+                  media={media}
+                  className="aspect-[16/9] w-full rounded-xl sm:rounded-2xl"
+                  sizes="(max-width: 768px) 100vw, 1024px"
+                />
+              </div>
+            </div>
           ) : null}
         </div>
       );
@@ -290,21 +367,44 @@ function SectionContent({
       const rawItems = settings.items;
       const items = Array.isArray(rawItems)
         ? rawItems
-            .filter((item): item is string => typeof item === "string")
-            .map((item) => ({ title: item }))
+            .filter(
+              (item): item is string =>
+                typeof item === "string" && item.trim().length > 0,
+            )
+            .map((item) => ({ title: item.trim() }))
         : [];
 
       return (
         <>
           <SectionHeading title={title} description={description} />
-          <ContentCards items={items} />
+
+          {section.variant === "inline" ? (
+            <ul className="flex flex-wrap gap-3">
+              {items.map((item, index) => (
+                <li
+                  key={`${item.title}-${index}`}
+                  className="inline-flex min-w-0 items-center gap-3 rounded-full border border-[var(--site-border)] bg-[var(--site-surface)] px-4 py-3 text-sm font-medium text-[var(--site-foreground)]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--site-primary)]/10 text-xs font-bold text-[var(--site-primary)]"
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span className="break-words">{item.title}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ContentCards items={items} columns={3} />
+          )}
         </>
       );
     }
 
     case "about": {
       const about = content.about?.[0];
-      const usePublished = settings.usePublishedAbout === true;
+      const editorial = section.variant === "editorial";
 
       const media =
         getResolvedMedia(settings) ??
@@ -318,6 +418,8 @@ function SectionContent({
               })
             : null);
 
+      const usePublished = settings.usePublishedAbout === true;
+
       const aboutTitle = usePublished
         ? readText(about ?? {}, ["title", "name", "companyName"], title)
         : title;
@@ -330,7 +432,63 @@ function SectionContent({
           )
         : description;
 
-      const aboutText = readText(about ?? {}, ["mission", "vision", "summary"]);
+      const details = [
+        {
+          label: "Mission",
+          value: readText(about ?? {}, ["mission"]),
+        },
+        {
+          label: "Vision",
+          value: readText(about ?? {}, ["vision"]),
+        },
+        {
+          label: "Overview",
+          value: readText(about ?? {}, ["summary"]),
+        },
+      ].filter((item) => item.value.length > 0);
+
+      const detailContent = details.length > 0 && (
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {details.map((item) => (
+            <article
+              key={item.label}
+              className="min-w-0 rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5"
+            >
+              <h3 className="text-sm font-semibold text-[var(--site-primary)]">
+                {item.label}
+              </h3>
+              <p className="mt-2 whitespace-pre-line break-words text-sm leading-7 text-[var(--site-muted)]">
+                {item.value}
+              </p>
+            </article>
+          ))}
+        </div>
+      );
+
+      if (editorial) {
+        return (
+          <div className="mx-auto max-w-5xl">
+            <div className="max-w-3xl">
+              <SectionHeading
+                title={aboutTitle}
+                description={aboutDescription}
+              />
+            </div>
+
+            {detailContent}
+
+            {media && (
+              <div className="mt-8">
+                <MediaImage
+                  media={media}
+                  className="aspect-[16/7] w-full"
+                  sizes="(max-width: 768px) 100vw, 1024px"
+                />
+              </div>
+            )}
+          </div>
+        );
+      }
 
       return (
         <div
@@ -341,11 +499,7 @@ function SectionContent({
           <div className="min-w-0">
             <SectionHeading title={aboutTitle} description={aboutDescription} />
 
-            {aboutText && (
-              <div className="mt-5 whitespace-pre-line text-base leading-8 text-[var(--site-muted)]">
-                {aboutText}
-              </div>
-            )}
+            {detailContent}
           </div>
 
           {media && (
@@ -514,7 +668,7 @@ function SectionContent({
 
             <Link
               href="/contact"
-              className="mt-5 inline-flex rounded-full bg-[var(--site-primary)] px-6 py-3 text-sm font-semibold text-white"
+              className="mt-5 inline-flex rounded-full bg-[var(--site-primary)] px-6 py-3 text-sm font-semibold text-[var(--site-primary-foreground)]"
             >
               Contact Us
             </Link>
@@ -524,7 +678,7 @@ function SectionContent({
 
     case "cta":
       return (
-        <div className="flex flex-col justify-between gap-6 rounded-3xl bg-[var(--site-primary)] px-6 py-12 text-white md:flex-row md:items-center">
+        <div className="flex flex-col justify-between gap-6 rounded-3xl bg-[var(--site-primary)] px-6 py-12 text-[var(--site-primary-foreground)] md:flex-row md:items-center">
           <div>
             <h2 className="text-3xl font-bold">
               {title || "Ready to Get Started?"}
@@ -560,7 +714,7 @@ export function SectionRenderer({ sections, content }: SectionRendererProps) {
           id={section.id}
           data-section-type={section.type}
           data-section-variant={section.variant}
-          className="mx-auto w-full max-w-[var(--site-container-width)] px-5"
+          className="mx-auto w-full max-w-[var(--site-container-width)] scroll-mt-28 px-5"
           style={{
             paddingTop: "var(--site-section-y)",
             paddingBottom: "var(--site-section-y)",

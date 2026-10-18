@@ -11,7 +11,9 @@ import {
   type Page,
   type PageSection,
 } from "@/features/pages/api/pagesApi";
-
+import { useState } from "react";
+import MediaPicker from "@/features/media/components/shared/MediaPicker";
+import type { MediaItem } from "@/features/media/types/media.types";
 interface SiteSettingsEditorProps {
   value: SiteSettings;
   onChange: (value: SiteSettings) => void;
@@ -48,6 +50,7 @@ function LinkEditor({
       {
         id: createId(),
         label: "New link",
+        icon: "",
         type: "page",
         target: "home",
         visible: true,
@@ -111,6 +114,7 @@ function LinkEditorRow({
   homepageSlug: string;
   selectedPage?: Page;
 }) {
+  const [isIconPickerOpen, setIsIconPickerOpen] = useState(false);
   const {
     data: pageResponse,
     isLoading: sectionsLoading,
@@ -173,7 +177,72 @@ function LinkEditorRow({
           </select>
         </label>
       </div>
+      <div className="grid gap-3 rounded-lg border border-border p-3">
+        <label className="grid gap-1 text-sm">
+          <span>Built-in icon name (optional)</span>
+          <input
+            value={link.icon ?? ""}
+            onChange={(event) => patch({ icon: event.target.value })}
+            maxLength={40}
+            placeholder="e.g. home, briefcase, mail"
+            className="rounded-lg border border-border bg-background px-3 py-2"
+          />
+          <span className="text-xs text-muted">
+            Enter an icon name. The customer navbar renderer will be configured
+            separately.
+          </span>
+        </label>
 
+        <div className="grid gap-2 text-sm">
+          <span>Custom icon image (optional)</span>
+
+          {link.iconUrl ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={link.iconUrl}
+                alt={`${link.label || "Navigation"} icon preview`}
+                className="h-10 w-10 rounded-md border border-border object-contain p-1"
+              />
+
+              <button
+                type="button"
+                onClick={() => setIsIconPickerOpen(true)}
+                className="rounded-lg border border-border px-3 py-2"
+              >
+                Change icon
+              </button>
+
+              <button
+                type="button"
+                onClick={() => patch({ iconUrl: "" })}
+                className="rounded-lg border border-border px-3 py-2 text-red-600"
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsIconPickerOpen(true)}
+              className="justify-self-start rounded-lg border border-border px-3 py-2"
+            >
+              Choose from Media Library
+            </button>
+          )}
+
+          <MediaPicker
+            isOpen={isIconPickerOpen}
+            onClose={() => setIsIconPickerOpen(false)}
+            onSelect={(media: MediaItem) => {
+              patch({ iconUrl: media.secureUrl });
+              setIsIconPickerOpen(false);
+            }}
+            resourceType="image"
+            title={`Choose icon for ${link.label || "navigation link"}`}
+          />
+        </div>
+      </div>
       {link.type === "section" ? (
         <>
           <label className="grid gap-1 text-sm">
@@ -314,6 +383,7 @@ export default function SiteSettingsEditor({
   value,
   onChange,
 }: SiteSettingsEditorProps) {
+  const [isLogoPickerOpen, setIsLogoPickerOpen] = useState(false);
   const navigation = value.navigation;
   const footer = value.footer;
   const homepageSlug = value.homepageSlug || "hero";
@@ -471,15 +541,57 @@ export default function SiteSettingsEditor({
 
           <label className="grid gap-2 text-sm">
             <span>Logo URL (optional)</span>
-            <input
-              value={navigation.logoUrl}
-              onChange={(event) =>
-                updateNavigation({ logoUrl: event.target.value })
-              }
-              maxLength={2048}
-              placeholder="https://example.com/logo.png"
-              className="rounded-lg border border-border bg-background px-3 py-2"
-            />
+            <div className="grid gap-2 text-sm">
+              <span>Navbar logo (optional)</span>
+
+              {navigation.logoUrl ? (
+                <div className="flex items-center gap-3 rounded-lg border border-border p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={navigation.logoUrl}
+                    alt={`${navigation.brandName || "Brand"} logo preview`}
+                    className="h-12 max-w-40 object-contain"
+                  />
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsLogoPickerOpen(true)}
+                      className="rounded-lg border border-border px-3 py-2"
+                    >
+                      Change logo
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => updateNavigation({ logoUrl: "" })}
+                      className="rounded-lg border border-border px-3 py-2 text-red-600"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsLogoPickerOpen(true)}
+                  className="justify-self-start rounded-lg border border-border px-3 py-2"
+                >
+                  Choose from Media Library
+                </button>
+              )}
+
+              <MediaPicker
+                isOpen={isLogoPickerOpen}
+                onClose={() => setIsLogoPickerOpen(false)}
+                resourceType="image"
+                title="Choose navbar logo"
+                onSelect={(media: MediaItem) => {
+                  updateNavigation({ logoUrl: media.secureUrl });
+                  setIsLogoPickerOpen(false);
+                }}
+              />
+            </div>
           </label>
         </div>
 

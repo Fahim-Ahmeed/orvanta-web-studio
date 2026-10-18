@@ -32,6 +32,8 @@ export type SiteLinkType = "section" | "page" | "external";
 export interface SiteLink {
   id: string;
   label: string;
+  icon?: string;
+  iconUrl?: string;
   type: SiteLinkType;
   target: string;
   pageSlug?: string;

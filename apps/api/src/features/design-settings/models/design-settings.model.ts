@@ -113,6 +113,13 @@ const siteLinkSchema = new Schema(
   {
     id: { type: String, required: true },
     label: { type: String, required: true, trim: true, maxlength: 80 },
+    icon: { type: String, trim: true, maxlength: 40, default: "" },
+    iconUrl: {
+  type: String,
+  trim: true,
+  maxlength: 2048,
+  default: "",
+},
     type: {
       type: String,
       enum: ["section", "page", "external"],
@@ -273,6 +280,8 @@ export type SiteLinkType = "section" | "page" | "external";
 
 export interface SiteLink {
   id: string;
+  icon?: string;
+  iconUrl?: string;
   label: string;
   type: SiteLinkType;
   target: string;
