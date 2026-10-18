@@ -5,9 +5,13 @@ import { useState, type FormEvent } from "react";
 import FormField from "../../../components/form/FormField";
 import MediaPicker from "../../media/components/shared/MediaPicker";
 import type { MediaItem } from "../../media/types/media.types";
-import type { ClientPartnerInput } from "../types/client-partner.types";
+import type {
+  ClientPartner,
+  ClientPartnerInput,
+} from "../types/client-partner.types";
 
 interface ClientPartnerFormProps {
+  editingRecord: ClientPartner | null;
   form: ClientPartnerInput;
   isEditing: boolean;
   isSaving: boolean;
@@ -19,9 +23,17 @@ interface ClientPartnerFormProps {
   onCancel: () => void;
 }
 
+interface LogoPreview {
+  assetId: string;
+  secureUrl: string;
+  displayName: string;
+  altText: string;
+}
+
 export default function ClientPartnerForm({
   form,
   isEditing,
+  editingRecord,
   isSaving,
   onFieldChange,
   onSubmit,
@@ -30,9 +42,35 @@ export default function ClientPartnerForm({
   const [isMediaPickerOpen, setIsMediaPickerOpen] = useState(false);
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
 
+  const existingLogo = editingRecord?.logoMedia;
+
+  const logoPreview: LogoPreview | null = !form.logoAssetId
+    ? null
+    : selectedMedia?.assetId === form.logoAssetId
+      ? {
+          assetId: selectedMedia.assetId,
+          secureUrl: selectedMedia.secureUrl,
+          displayName: selectedMedia.displayName,
+          altText: selectedMedia.altText,
+        }
+      : existingLogo?.assetId === form.logoAssetId
+        ? {
+            assetId: existingLogo.assetId,
+            secureUrl: existingLogo.secureUrl,
+            displayName: existingLogo.displayName,
+            altText: existingLogo.altText,
+          }
+        : null;
+
   function handleMediaSelect(media: MediaItem) {
     setSelectedMedia(media);
     onFieldChange("logoAssetId", media.assetId);
+    setIsMediaPickerOpen(false);
+  }
+
+  function handleRemoveLogo() {
+    onFieldChange("logoAssetId", "");
+    setSelectedMedia(null);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -135,12 +173,10 @@ export default function ClientPartnerForm({
             <div>
               <h3 className="text-sm font-semibold text-slate-900">Logo</h3>
               <p className="mt-1 text-sm text-slate-500">
-                {selectedMedia
-                  ? selectedMedia.displayName ||
-                    selectedMedia.originalFilename ||
-                    selectedMedia.publicId
+                {logoPreview
+                  ? logoPreview.displayName || "Selected logo"
                   : form.logoAssetId
-                    ? "An existing logo is linked."
+                    ? "A logo is linked, but its preview is unavailable."
                     : "No logo selected."}
               </p>
             </div>
@@ -154,12 +190,16 @@ export default function ClientPartnerForm({
             </button>
           </div>
 
-          {selectedMedia && (
+          {logoPreview?.secureUrl && (
             <div className="mt-4 flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={selectedMedia.secureUrl}
-                alt={selectedMedia.altText || selectedMedia.displayName}
+                src={logoPreview.secureUrl}
+                alt={
+                  logoPreview.altText ||
+                  logoPreview.displayName ||
+                  "Client or partner logo"
+                }
                 className="h-20 w-20 rounded-lg border border-slate-200 object-contain p-2"
               />
             </div>
@@ -168,10 +208,7 @@ export default function ClientPartnerForm({
           {form.logoAssetId && (
             <button
               type="button"
-              onClick={() => {
-                onFieldChange("logoAssetId", "");
-                setSelectedMedia(null);
-              }}
+              onClick={handleRemoveLogo}
               className="mt-3 text-sm font-medium text-red-600 hover:text-red-700"
             >
               Remove linked logo

@@ -78,6 +78,64 @@ export default function StatisticsForm({
           required
         />
 
+        <div className="grid gap-4 md:grid-cols-2">
+          <FormField
+            id="statistics-prefix"
+            label="Prefix Symbol"
+            as="select"
+            name="prefix"
+            value={form.prefix}
+            onChange={(event) =>
+              onFieldChange(
+                "prefix",
+                event.target.value as StatisticsInput["prefix"],
+              )
+            }
+          >
+            <option value="">None</option>
+            <option value="৳">৳ — Bangladeshi Taka</option>
+            <option value="$">$ — Dollar</option>
+            <option value="€">€ — Euro</option>
+          </FormField>
+
+          <FormField
+            id="statistics-suffix"
+            label="Suffix Symbol"
+            as="select"
+            name="suffix"
+            value={form.suffix}
+            onChange={(event) =>
+              onFieldChange(
+                "suffix",
+                event.target.value as StatisticsInput["suffix"],
+              )
+            }
+          >
+            <option value="">None</option>
+            <option value="+">+ — Plus</option>
+            <option value="%">% — Percentage</option>
+            <option value="x">x — Multiplier</option>
+          </FormField>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
+            Live Preview
+          </p>
+
+          <p className="mt-3 text-3xl font-bold tabular-nums text-indigo-600">
+            {form.prefix}
+            {Number.isFinite(form.value)
+              ? form.value.toLocaleString("en-US")
+              : "0"}
+            {form.suffix}
+          </p>
+
+          <p className="mt-2 text-sm text-slate-600">
+            {form.label.trim() || "Statistic Label"}
+          </p>
+        </div>
+
         <FormField
           id="statistics-status"
           label="Publication Status"

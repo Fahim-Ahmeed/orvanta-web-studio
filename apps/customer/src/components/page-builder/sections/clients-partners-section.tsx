@@ -7,13 +7,72 @@ interface ClientsPartnersSectionProps {
   columns?: number;
 }
 
+interface LogoMedia {
+  secureUrl: string;
+  altText: string;
+}
+
 function readText(item: ContentItem, key: string): string {
   const value = item[key];
   return typeof value === "string" ? value.trim() : "";
 }
 
+function readNumber(item: ContentItem, key: string): number | null {
+  const value = item[key];
+
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function readLogoMedia(item: ContentItem): LogoMedia | null {
+  const value = item.logoMedia;
+
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+
+  const media = value as Record<string, unknown>;
+
+  if (typeof media.secureUrl !== "string") {
+    return null;
+  }
+
+  const secureUrl = getSafeHttpUrl(media.secureUrl);
+
+  if (!secureUrl) {
+    return null;
+  }
+
+  return {
+    secureUrl,
+    altText: typeof media.altText === "string" ? media.altText.trim() : "",
+  };
+}
+
+function getSafeHttpUrl(value: string): string | null {
+  if (!value.trim()) return null;
+
+  try {
+    const url = new URL(value.trim());
+
+    if (
+      (url.protocol !== "https:" && url.protocol !== "http:") ||
+      !url.hostname
+    ) {
+      return null;
+    }
+
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 function getColumnClass(columns: number): string {
-  switch (Math.min(6, Math.max(1, Math.floor(columns)))) {
+  const safeColumns = Number.isFinite(columns)
+    ? Math.min(6, Math.max(1, Math.floor(columns)))
+    : 4;
+
+  switch (safeColumns) {
     case 1:
       return "grid-cols-1";
     case 2:
@@ -39,81 +98,70 @@ function ClientPartnerCard({
   const name = readText(item, "name");
   const type = readText(item, "type");
   const description = readText(item, "description");
-  const websiteUrl = readText(item, "websiteUrl");
+  const websiteUrl = getSafeHttpUrl(readText(item, "websiteUrl"));
+  const logoMedia = readLogoMedia(item);
 
-  const logoMedia =
-    typeof item.logoMedia === "object" && item.logoMedia !== null
-      ? (item.logoMedia as Record<string, unknown>)
-      : null;
-
-  const logoUrl =
-    logoMedia && typeof logoMedia.secureUrl === "string"
-      ? logoMedia.secureUrl
-      : "";
-
-  const logoAlt =
-    logoMedia && typeof logoMedia.altText === "string"
-      ? logoMedia.altText
-      : name;
-
-  const safeWebsiteUrl = (() => {
-    try {
-      const url = new URL(websiteUrl);
-      return url.protocol === "https:" || url.protocol === "http:"
-        ? url.href
-        : null;
-    } catch {
-      return null;
-    }
-  })();
-
-  const logo = logoUrl ? (
-    <div className="relative flex h-16 w-full items-center justify-center">
-      <Image
-        src={logoUrl}
-        alt={logoAlt || name || "Client or partner logo"}
-        fill
-        sizes="(max-width: 640px) 40vw, (max-width: 1024px) 25vw, 180px"
-        className="object-contain"
-      />
-    </div>
-  ) : (
-    <span className="text-base font-semibold">{name}</span>
-  );
+  if (!name) return null;
 
   const content = (
     <>
-      {logo}
+      <div className="relative flex h-20 w-full items-center justify-center sm:h-24">
+        {logoMedia ? (
+          <Image
+            src={logoMedia.secureUrl}
+            alt={logoMedia.altText || `${name} logo`}
+            fill
+            sizes="(max-width: 639px) 40vw, (max-width: 1023px) 25vw, 180px"
+            className="object-contain p-2"
+          />
+        ) : (
+          <span className="line-clamp-2 text-center text-base font-semibold text-[var(--site-foreground)]">
+            {name}
+          </span>
+        )}
+      </div>
+
       {!logoOnly && (
-        <>
+        <div className="mt-4 text-center">
           {type && (
-            <p className="mt-3 text-xs font-semibold uppercase tracking-wider text-[var(--site-primary)]">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--site-primary)]">
               {type === "partner" ? "Partner" : "Client"}
             </p>
           )}
+
+          <h3 className="mt-2 text-base font-semibold text-[var(--site-foreground)]">
+            {name}
+          </h3>
+
           {description && (
             <p className="mt-2 text-sm leading-6 text-[var(--site-muted)]">
               {description}
             </p>
           )}
-        </>
+        </div>
       )}
     </>
   );
 
+  const cardClassName = [
+    "group flex h-full min-w-0 flex-col justify-center rounded-2xl",
+    "border border-[var(--site-border)] bg-[var(--site-surface)] p-4 sm:p-5",
+    "transition duration-200 ease-out",
+    "hover:border-[var(--site-primary)]/40 hover:shadow-md",
+    "focus-within:outline focus-within:outline-2",
+    "focus-within:outline-offset-4 focus-within:outline-[var(--site-primary)]",
+    logoOnly ? "items-center" : "",
+  ].join(" ");
+
   return (
-    <article
-      className={`min-w-0 rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5 ${
-        logoOnly ? "flex items-center justify-center" : ""
-      }`}
-    >
-      {safeWebsiteUrl ? (
+    <article className={cardClassName}>
+      {websiteUrl ? (
         <a
-          href={safeWebsiteUrl}
+          href={websiteUrl}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={name ? `Visit ${name} website` : "Visit website"}
-          className="block w-full rounded-lg outline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--site-primary)]"
+          aria-label={`Visit ${name} website (opens in a new tab)`}
+          className="block w-full rounded-lg outline-none"
         >
           {content}
         </a>
@@ -129,23 +177,33 @@ export function ClientsPartnersSection({
   variant,
   columns = 4,
 }: ClientsPartnersSectionProps) {
-  if (items.length === 0) return null;
-
   const logoOnly = variant === "logos";
+
+  const visibleItems = items
+    .filter((item) => readText(item, "name").length > 0)
+    .map((item, index) => ({
+      item,
+      index,
+      order: readNumber(item, "displayOrder"),
+    }))
+    .sort((a, b) => {
+      const orderA = a.order ?? Number.MAX_SAFE_INTEGER;
+      const orderB = b.order ?? Number.MAX_SAFE_INTEGER;
+
+      return orderA - orderB || a.index - b.index;
+    });
+
+  if (visibleItems.length === 0) {
+    return null;
+  }
 
   return (
     <div
-      className={`grid gap-4 ${getColumnClass(columns)} ${
-        logoOnly ? "items-center" : ""
-      }`}
+      className={`grid items-stretch gap-4 sm:gap-5 ${getColumnClass(columns)}`}
     >
-      {items.map((item, index) => (
+      {visibleItems.map(({ item, index }) => (
         <ClientPartnerCard
-          key={
-            readText(item, "_id") ||
-            readText(item, "name") ||
-            `client-partner-${index}`
-          }
+          key={readText(item, "_id") || `${readText(item, "name")}-${index}`}
           item={item}
           logoOnly={logoOnly}
         />

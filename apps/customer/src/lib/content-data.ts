@@ -11,7 +11,6 @@ const CONTENT_ENDPOINTS = [
   { key: "testimonials", path: "/api/testimonials/public", field: "data" },
   { key: "faqs", path: "/api/faqs/public", field: "faqs" },
   { key: "statistics", path: "/api/statistics/public", field: "statistics" },
-  { key: "clientsPartners", path: "/api/clients-partners/public", field: "data" },
   { key: "workProcess", path: "/api/work-process/public", field: "workProcesses" },
 ] as const;
 
@@ -40,6 +39,44 @@ export async function getPublishedContent(): Promise<PublicContent> {
   );
 
   const content: PublicContent = Object.fromEntries(entries);
+
+  // Fetch every published client/partner page.
+  const firstPage = await fetchPublicApi<Record<string, unknown>>(
+    "/api/clients-partners/public?page=1",
+  );
+
+  const clientPartners = extractItems(firstPage, "data");
+
+  const pagination =
+    typeof firstPage.pagination === "object" &&
+    firstPage.pagination !== null &&
+    !Array.isArray(firstPage.pagination)
+      ? firstPage.pagination as Record<string, unknown>
+      : null;
+
+  const totalPages =
+    pagination &&
+    typeof pagination.totalPages === "number" &&
+    Number.isSafeInteger(pagination.totalPages) &&
+    pagination.totalPages >= 1
+      ? pagination.totalPages
+      : 1;
+
+  if (totalPages > 1) {
+    const remainingPages = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, index) =>
+        fetchPublicApi<Record<string, unknown>>(
+          `/api/clients-partners/public?page=${index + 2}`,
+        ),
+      ),
+    );
+
+    for (const page of remainingPages) {
+      clientPartners.push(...extractItems(page, "data"));
+    }
+  }
+
+  content.clientsPartners = clientPartners;
 
   try {
     const payload = await fetchPublicApi<Record<string, unknown>>(

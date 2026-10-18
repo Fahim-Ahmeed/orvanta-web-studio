@@ -87,6 +87,7 @@ export async function createService(
   }
 }
 
+
 export async function getServices(
   page = 1,
   publishedOnly = false,
@@ -95,20 +96,46 @@ export async function getServices(
 
   const filter = publishedOnly ? { status: "published" } : {};
   const total = await Service.countDocuments(filter);
-const parsedPage = parsePositiveInteger(page, {
-  defaultValue: 1,
-});
 
-const pagination = parsedPage ?? 1;
-const skip = (pagination - 1) * SERVICES_PAGE_SIZE;
+  const parsedPage = parsePositiveInteger(page, {
+    defaultValue: 1,
+  });
+
+  const pagination = parsedPage ?? 1;
+  const skip = (pagination - 1) * SERVICES_PAGE_SIZE;
+
   const items = await Service.find(filter)
     .sort({ displayOrder: 1, createdAt: -1, _id: 1 })
     .skip(skip)
     .limit(SERVICES_PAGE_SIZE)
     .lean();
 
+  const services = await Promise.all(
+    items.map(async (item) => {
+      const mediaAssetId = item.mediaAssetId;
+
+      const media = mediaAssetId
+        ? await Media.findById(mediaAssetId)
+            .select("secureUrl displayName altText resourceType -_id")
+            .lean()
+        : null;
+
+      return {
+        ...item,
+        media:
+          media && media.resourceType === "image"
+            ? {
+                url: media.secureUrl,
+                displayName: media.displayName,
+                altText: media.altText,
+              }
+            : null,
+      };
+    }),
+  );
+
   return {
-    items,
+    items: services,
     pagination: createPaginationMeta(
       pagination,
       SERVICES_PAGE_SIZE,
@@ -116,6 +143,7 @@ const skip = (pagination - 1) * SERVICES_PAGE_SIZE;
     ),
   };
 }
+
 
 export async function getServiceById(
   id: string,

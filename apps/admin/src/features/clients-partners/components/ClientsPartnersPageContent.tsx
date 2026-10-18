@@ -88,8 +88,13 @@ export default function ClientsPartnersPageContent() {
   const pagination = data?.pagination;
   const isSaving = isCreating || isUpdating;
 
+  const editingRecord =
+    editingId === null
+      ? null
+      : (records.find((record) => record._id === editingId) ?? null);
+
   function resetForm() {
-    setForm(initialForm);
+    setForm({ ...initialForm });
     setEditingId(null);
     setShowForm(false);
   }
@@ -105,7 +110,7 @@ export default function ClientsPartnersPageContent() {
   }
 
   function handleCreate() {
-    setForm(initialForm);
+    setForm({ ...initialForm });
     setEditingId(null);
     setShowForm(true);
   }
@@ -138,12 +143,21 @@ export default function ClientsPartnersPageContent() {
       return;
     }
 
-    if (
-      websiteUrl &&
-      (!/^https?:\/\//i.test(websiteUrl) || !URL.canParse(websiteUrl))
-    ) {
-      toast.error("Enter a valid HTTP or HTTPS website URL.");
-      return;
+    if (websiteUrl) {
+      try {
+        const parsedUrl = new URL(websiteUrl);
+
+        if (
+          !["http:", "https:"].includes(parsedUrl.protocol) ||
+          !parsedUrl.hostname
+        ) {
+          toast.error("Enter a valid HTTP or HTTPS website URL.");
+          return;
+        }
+      } catch {
+        toast.error("Enter a valid HTTP or HTTPS website URL.");
+        return;
+      }
     }
 
     if (!Number.isSafeInteger(form.displayOrder) || form.displayOrder < 0) {
@@ -235,6 +249,7 @@ export default function ClientsPartnersPageContent() {
           </h2>
 
           <ClientPartnerForm
+            editingRecord={editingRecord}
             form={form}
             isEditing={Boolean(editingId)}
             isSaving={isSaving}

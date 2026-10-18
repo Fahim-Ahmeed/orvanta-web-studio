@@ -6,64 +6,116 @@ import type { ContentItem } from "@/lib/content-data";
 interface FAQSectionProps {
   items: ContentItem[];
   variant: string;
-  allowMultipleOpen: boolean;
+  allowMultipleOpen?: boolean;
 }
 
-function readText(item: ContentItem, keys: string[], fallback = ""): string {
-  for (const key of keys) {
-    const value = item[key];
+interface FAQEntry {
+  id: string;
+  question: string;
+  answer: string;
+  displayOrder: number;
+  originalIndex: number;
+}
 
-    if (typeof value === "string" && value.trim()) {
-      return value.trim();
-    }
+function readText(item: ContentItem, key: string): string {
+  const value = item[key];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function readFirstText(item: ContentItem, keys: string[]): string {
+  for (const key of keys) {
+    const value = readText(item, key);
+    if (value) return value;
   }
 
-  return fallback;
+  return "";
+}
+
+function readDisplayOrder(item: ContentItem): number {
+  const value = item.displayOrder;
+
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : Number.MAX_SAFE_INTEGER;
 }
 
 function FAQItem({
-  item,
+  faq,
   index,
-  baseId,
   isOpen,
   onToggle,
 }: {
-  item: ContentItem;
+  faq: FAQEntry;
   index: number;
-  baseId: string;
   isOpen: boolean;
   onToggle: () => void;
 }) {
-  const question = readText(item, ["question", "title"], "Question");
-  const answer = readText(item, ["answer", "description", "content"]);
-  const answerId = `${baseId}-answer-${index}`;
+  const generatedId = useId();
+  const triggerId = `faq-trigger-${generatedId}`;
+  const panelId = `faq-panel-${generatedId}`;
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-xl border border-[var(--site-border)] bg-[var(--site-surface)]">
+    <article
+      className={[
+        "min-w-0 overflow-hidden rounded-2xl border",
+        "border-[var(--site-border)] bg-[var(--site-surface)]",
+        "transition-colors duration-200",
+        isOpen ? "border-[var(--site-primary)]/40" : "",
+      ].join(" ")}
+    >
       <h3>
         <button
+          id={triggerId}
           type="button"
           aria-expanded={isOpen}
-          aria-controls={answerId}
+          aria-controls={panelId}
           onClick={onToggle}
-          className="flex w-full items-center justify-between gap-4 p-5 text-left font-semibold text-[var(--site-foreground)] outline-offset-[-3px] transition-colors hover:bg-[var(--site-background)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--site-primary)]"
+          className={[
+            "flex w-full items-start gap-4 p-5 text-left sm:p-6",
+            "focus-visible:outline focus-visible:outline-2",
+            "focus-visible:outline-offset-[-3px]",
+            "focus-visible:outline-[var(--site-primary)]",
+          ].join(" ")}
         >
-          <span>{question}</span>
           <span
             aria-hidden="true"
-            className="shrink-0 text-xl text-[var(--site-primary)]"
+            className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--site-border)] bg-[var(--site-background)] text-xs font-semibold text-[var(--site-primary)]"
           >
-            {isOpen ? "−" : "+"}
+            {String(index + 1).padStart(2, "0")}
+          </span>
+
+          <span className="min-w-0 flex-1 break-words pt-1 text-sm font-semibold leading-6 text-[var(--site-foreground)] sm:text-base">
+            {faq.question}
+          </span>
+
+          <span
+            aria-hidden="true"
+            className={[
+              "flex size-8 shrink-0 items-center justify-center",
+              "rounded-full border border-[var(--site-border)]",
+              "text-lg text-[var(--site-foreground)]",
+              "transition-transform duration-200",
+              "motion-reduce:transition-none",
+              isOpen ? "rotate-45" : "",
+            ].join(" ")}
+          >
+            +
           </span>
         </button>
       </h3>
 
-      <div id={answerId} hidden={!isOpen} className="px-5 pb-5">
-        {answer && (
-          <p className="whitespace-pre-line text-sm leading-7 text-[var(--site-muted)]">
-            {answer}
+      <div
+        id={panelId}
+        role="region"
+        aria-labelledby={triggerId}
+        hidden={!isOpen}
+        className="border-t border-[var(--site-border)]"
+      >
+        <div className="px-5 py-5 sm:px-6 sm:py-6">
+          <p className="whitespace-pre-line break-words text-sm leading-7 text-[var(--site-muted)] sm:text-base sm:leading-8">
+            {faq.answer}
           </p>
-        )}
+        </div>
       </div>
     </article>
   );
@@ -72,43 +124,58 @@ function FAQItem({
 export function FAQSection({
   items,
   variant,
-  allowMultipleOpen,
+  allowMultipleOpen = false,
 }: FAQSectionProps) {
-  const baseId = useId();
-  const [openIndexes, setOpenIndexes] = useState<number[]>([]);
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
 
-  if (items.length === 0) {
-    return null;
-  }
+  const faqs: FAQEntry[] = items
+    .map((item, originalIndex) => ({
+      id: readFirstText(item, ["_id", "id"]) || `faq-${originalIndex}`,
+      question: readFirstText(item, ["question", "title"]),
+      answer: readFirstText(item, ["answer", "description", "content"]),
+      displayOrder: readDisplayOrder(item),
+      originalIndex,
+    }))
+    .filter((faq) => faq.question.length > 0 && faq.answer.length > 0)
+    .sort(
+      (a, b) =>
+        a.displayOrder - b.displayOrder || a.originalIndex - b.originalIndex,
+    );
 
-  function toggleItem(index: number) {
-    setOpenIndexes((current) => {
-      const isOpen = current.includes(index);
+  function toggleFAQ(id: string) {
+    setOpenIds((previous) => {
+      const next = new Set(allowMultipleOpen ? previous : []);
 
-      if (allowMultipleOpen) {
-        return isOpen
-          ? current.filter((itemIndex) => itemIndex !== index)
-          : [...current, index];
+      if (previous.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
       }
 
-      return isOpen ? [] : [index];
+      return next;
     });
   }
 
+  if (faqs.length === 0) {
+    return null;
+  }
+
+  const isTwoColumn = variant === "two-column";
+
   return (
     <div
-      className={`grid gap-4 ${
-        variant === "two-column" ? "md:grid-cols-2" : "grid-cols-1"
-      }`}
+      className={[
+        "grid items-start gap-4 sm:gap-5",
+        isTwoColumn ? "md:grid-cols-2" : "grid-cols-1",
+      ].join(" ")}
     >
-      {items.map((item, index) => (
+      {faqs.map((faq, index) => (
         <FAQItem
-          key={readText(item, ["_id", "id"]) || `faq-${index}`}
-          item={item}
+          key={faq.id}
+          faq={faq}
           index={index}
-          baseId={baseId}
-          isOpen={openIndexes.includes(index)}
-          onToggle={() => toggleItem(index)}
+          isOpen={openIds.has(faq.id)}
+          onToggle={() => toggleFAQ(faq.id)}
         />
       ))}
     </div>

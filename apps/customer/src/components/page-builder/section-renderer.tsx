@@ -365,6 +365,7 @@ function SectionContent({
 
     case "highlights": {
       const rawItems = settings.items;
+
       const items = Array.isArray(rawItems)
         ? rawItems
             .filter(
@@ -372,31 +373,76 @@ function SectionContent({
                 typeof item === "string" && item.trim().length > 0,
             )
             .map((item) => ({ title: item.trim() }))
+            .slice(0, 8)
         : [];
+
+      if (!items.length) {
+        return <SectionHeading title={title} description={description} />;
+      }
 
       return (
         <>
           <SectionHeading title={title} description={description} />
 
           {section.variant === "inline" ? (
-            <ul className="flex flex-wrap gap-3">
+            <ul
+              aria-label={title || "Highlights"}
+              className="flex flex-wrap gap-3"
+            >
               {items.map((item, index) => (
                 <li
                   key={`${item.title}-${index}`}
-                  className="inline-flex min-w-0 items-center gap-3 rounded-full border border-[var(--site-border)] bg-[var(--site-surface)] px-4 py-3 text-sm font-medium text-[var(--site-foreground)]"
+                  className="group inline-flex min-w-0 max-w-full items-center gap-3 rounded-full border border-[var(--site-border)] bg-[var(--site-surface)] px-4 py-3 text-sm font-medium text-[var(--site-foreground)] transition-colors duration-200 hover:border-[var(--site-primary)]/50 hover:bg-[var(--site-primary)]/5 motion-reduce:transition-none"
                 >
                   <span
                     aria-hidden="true"
-                    className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--site-primary)]/10 text-xs font-bold text-[var(--site-primary)]"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--site-primary)]/10 text-xs font-bold text-[var(--site-primary)]"
                   >
                     {String(index + 1).padStart(2, "0")}
                   </span>
+
                   <span className="break-words">{item.title}</span>
                 </li>
               ))}
             </ul>
           ) : (
-            <ContentCards items={items} columns={3} />
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
+              {items.map((item, index) => (
+                <li key={`${item.title}-${index}`} className="min-w-0">
+                  <article className="group relative h-full overflow-hidden rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5 transition-all duration-200 hover:-translate-y-1 hover:border-[var(--site-primary)]/50 hover:shadow-lg hover:shadow-black/5 motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-0.5 origin-left scale-x-0 bg-[var(--site-primary)] transition-transform duration-200 group-hover:scale-x-100 motion-reduce:transition-none"
+                    />
+
+                    <div className="mb-5 flex items-center justify-between gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-[var(--site-border)] bg-[var(--site-background)] text-sm font-bold text-[var(--site-primary)] transition-colors duration-200 group-hover:border-[var(--site-primary)]/30 group-hover:bg-[var(--site-primary)]/10 motion-reduce:transition-none"
+                      >
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+
+                      <span
+                        aria-hidden="true"
+                        className="text-lg text-[var(--site-muted)] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--site-primary)] motion-reduce:transition-none"
+                      >
+                        ↗
+                      </span>
+                    </div>
+
+                    <h3 className="break-words text-base font-semibold leading-7 text-[var(--site-foreground)] sm:text-lg">
+                      {item.title}
+                    </h3>
+
+                    <div
+                      aria-hidden="true"
+                      className="mt-5 h-px w-full bg-[var(--site-border)]"
+                    />
+                  </article>
+                </li>
+              ))}
+            </ul>
           )}
         </>
       );
@@ -448,69 +494,98 @@ function SectionContent({
       ].filter((item) => item.value.length > 0);
 
       const detailContent = details.length > 0 && (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {details.map((item) => (
-            <article
+        <ul className="grid list-none grid-cols-1 items-stretch gap-5 p-0 md:grid-cols-2">
+          {details.map((item, index) => (
+            <li
               key={item.label}
-              className="min-w-0 rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5"
+              className={`min-w-0 ${
+                item.label === "Overview" ? "md:col-span-2" : ""
+              }`}
             >
-              <h3 className="text-sm font-semibold text-[var(--site-primary)]">
-                {item.label}
-              </h3>
-              <p className="mt-2 whitespace-pre-line break-words text-sm leading-7 text-[var(--site-muted)]">
-                {item.value}
-              </p>
-            </article>
+              <article className="group relative flex h-full min-h-[240px] flex-col overflow-hidden rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5 transition-all duration-200 hover:-translate-y-1 hover:border-[var(--site-primary)]/50 hover:shadow-lg hover:shadow-black/5 motion-reduce:transform-none motion-reduce:transition-none sm:p-6">
+                <div
+                  aria-hidden="true"
+                  className="mb-5 flex size-11 items-center justify-center rounded-xl border border-[var(--site-border)] bg-[var(--site-background)] text-sm font-bold text-[var(--site-primary)] transition-colors duration-200 group-hover:border-[var(--site-primary)]/30 group-hover:bg-[var(--site-primary)]/10 motion-reduce:transition-none"
+                >
+                  {String(index + 1).padStart(2, "0")}
+                </div>
+
+                <h3 className="text-base font-semibold tracking-tight text-[var(--site-foreground)]">
+                  {item.label}
+                </h3>
+
+                <p className="mt-3 whitespace-pre-line break-words text-sm leading-7 text-[var(--site-muted)]">
+                  {item.value}
+                </p>
+
+                <div aria-hidden="true" className="mt-auto pt-5">
+                  <div className="h-px w-full bg-[var(--site-border)]" />
+                </div>
+              </article>
+            </li>
           ))}
-        </div>
+        </ul>
       );
+
+      const mediaContent = media ? (
+        <div className="relative mx-auto w-full min-w-0">
+          <div
+            aria-hidden="true"
+            className="absolute -inset-3 rounded-[2rem] bg-[var(--site-primary)]/10 blur-2xl"
+          />
+
+          <div className="relative overflow-hidden rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-1.5 shadow-xl shadow-black/5 sm:rounded-3xl sm:p-2">
+            <MediaImage
+              media={media}
+              className={`w-full overflow-hidden rounded-xl sm:rounded-2xl ${
+                editorial ? "aspect-[16/8]" : "aspect-[4/3]"
+              }`}
+              sizes={
+                editorial
+                  ? "(max-width: 768px) 100vw, 1024px"
+                  : "(max-width: 768px) 100vw, 50vw"
+              }
+            />
+          </div>
+        </div>
+      ) : null;
 
       if (editorial) {
         return (
           <div className="mx-auto max-w-5xl">
-            <div className="max-w-3xl">
+            <div className="mx-auto max-w-3xl">
               <SectionHeading
                 title={aboutTitle}
                 description={aboutDescription}
               />
             </div>
 
-            {detailContent}
+            {mediaContent ? (
+              <div className="mt-8 sm:mt-10">{mediaContent}</div>
+            ) : null}
 
-            {media && (
-              <div className="mt-8">
-                <MediaImage
-                  media={media}
-                  className="aspect-[16/7] w-full"
-                  sizes="(max-width: 768px) 100vw, 1024px"
-                />
-              </div>
-            )}
+            {detailContent ? (
+              <div className="mt-8 sm:mt-10">{detailContent}</div>
+            ) : null}
           </div>
         );
       }
 
       return (
         <div
-          className={`grid items-center gap-8 md:gap-12 ${
+          className={`grid items-center gap-8 md:gap-10 lg:gap-14 ${
             media ? "md:grid-cols-2" : "grid-cols-1"
           }`}
         >
           <div className="min-w-0">
             <SectionHeading title={aboutTitle} description={aboutDescription} />
 
-            {detailContent}
+            {detailContent ? <div className="mt-6">{detailContent}</div> : null}
           </div>
 
-          {media && (
-            <div className="min-w-0">
-              <MediaImage
-                media={media}
-                className="aspect-[4/3] w-full"
-                sizes="(max-width: 768px) 100vw, 50vw"
-              />
-            </div>
-          )}
+          {mediaContent ? (
+            <div className="min-w-0 md:pl-1">{mediaContent}</div>
+          ) : null}
         </div>
       );
     }
@@ -676,26 +751,84 @@ function SectionContent({
         </div>
       );
 
-    case "cta":
+    case "cta": {
+      const buttonLabel = getText(settings, "buttonLabel", "Contact Us");
+      const rawHref = getText(settings, "buttonHref", "/contact").trim();
+      const href = /^(\/(?!\/)|#|https:\/\/|http:\/\/|mailto:|tel:)/i.test(
+        rawHref,
+      )
+        ? rawHref
+        : "/contact";
+
+      const buttonClass =
+        "inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full " +
+        "bg-white px-6 py-3 text-sm font-semibold text-slate-950 " +
+        "transition hover:bg-slate-100 focus-visible:outline " +
+        "focus-visible:outline-2 focus-visible:outline-offset-4 " +
+        "focus-visible:outline-white";
+
+      const button = href.startsWith("/") ? (
+        <Link href={href} className={buttonClass}>
+          {buttonLabel}
+          <span aria-hidden="true">→</span>
+        </Link>
+      ) : (
+        <a
+          href={href}
+          className={buttonClass}
+          target={/^https?:\/\//i.test(href) ? "_blank" : undefined}
+          rel={/^https?:\/\//i.test(href) ? "noopener noreferrer" : undefined}
+        >
+          {buttonLabel}
+          <span aria-hidden="true">→</span>
+        </a>
+      );
+
+      if (section.variant === "split") {
+        return (
+          <div className="relative isolate overflow-hidden rounded-3xl bg-[var(--site-primary)] p-6 text-[var(--site-primary-foreground)] sm:p-10 lg:p-14">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full border border-white/15 sm:size-80"
+            />
+
+            <div className="relative grid items-center gap-8 md:grid-cols-[1fr_auto] md:gap-12">
+              <div className="max-w-3xl">
+                <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+                  {title || "Ready to Get Started?"}
+                </h2>
+
+                {description ? (
+                  <p className="mt-4 max-w-2xl whitespace-pre-line text-sm leading-7 opacity-90 sm:text-base sm:leading-8">
+                    {description}
+                  </p>
+                ) : null}
+              </div>
+
+              {button}
+            </div>
+          </div>
+        );
+      }
+
       return (
-        <div className="flex flex-col justify-between gap-6 rounded-3xl bg-[var(--site-primary)] px-6 py-12 text-[var(--site-primary-foreground)] md:flex-row md:items-center">
-          <div>
-            <h2 className="text-3xl font-bold">
+        <div className="relative isolate overflow-hidden rounded-3xl bg-[var(--site-primary)] px-6 py-12 text-center text-[var(--site-primary-foreground)] sm:px-10 sm:py-16 lg:px-16">
+          <div className="relative mx-auto flex max-w-3xl flex-col items-center">
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
               {title || "Ready to Get Started?"}
             </h2>
 
-            {description ? <p className="mt-3">{description}</p> : null}
-          </div>
+            {description ? (
+              <p className="mt-4 max-w-2xl whitespace-pre-line text-sm leading-7 opacity-90 sm:text-base sm:leading-8">
+                {description}
+              </p>
+            ) : null}
 
-          <a
-            href={getText(settings, "buttonHref", "/contact")}
-            className="inline-flex w-fit rounded-full bg-white px-6 py-3 text-sm font-semibold text-slate-950"
-          >
-            {getText(settings, "buttonLabel", "Contact Us")}
-          </a>
+            <div className="mt-8">{button}</div>
+          </div>
         </div>
       );
-
+    }
     default:
       return null;
   }

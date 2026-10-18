@@ -7,6 +7,8 @@ export interface Statistics {
   value: number;
   displayOrder: number;
   status: StatisticsStatus;
+  prefix: StatisticsPrefix;
+  suffix: StatisticsSuffix;
   createdAt: string;
   updatedAt: string;
 }
@@ -15,9 +17,12 @@ export interface StatisticsInput {
   label: string;
   value: number;
   displayOrder: number;
+  prefix: StatisticsPrefix;
+  suffix: StatisticsSuffix;
   status: StatisticsStatus;
 }
-
+export type StatisticsPrefix = "" | "৳" | "$" | "€";
+export type StatisticsSuffix = "" | "+" | "%" | "x";
 export interface StatisticsPagination {
   page: number;
   limit: number;

@@ -51,7 +51,9 @@ export default function StatisticsTable({
               </td>
 
               <td className="px-4 py-4 font-semibold tabular-nums text-slate-700">
+                {record.prefix ?? ""}
                 {new Intl.NumberFormat("en-US").format(record.value)}
+                {record.suffix ?? ""}
               </td>
 
               <td className="px-4 py-4 text-slate-600">

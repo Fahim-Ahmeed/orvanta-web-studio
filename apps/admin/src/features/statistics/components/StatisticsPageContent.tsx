@@ -18,6 +18,8 @@ import type { Statistics, StatisticsInput } from "../types/statistics.types";
 const initialForm: StatisticsInput = {
   label: "",
   value: 0,
+  prefix: "",
+  suffix: "",
   displayOrder: 0,
   status: "draft",
 };
@@ -43,6 +45,8 @@ function toInput(record: Statistics): StatisticsInput {
   return {
     label: record.label,
     value: record.value,
+    prefix: record.prefix ?? "",
+    suffix: record.suffix ?? "",
     displayOrder: record.displayOrder,
     status: record.status,
   };

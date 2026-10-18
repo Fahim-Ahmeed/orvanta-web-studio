@@ -99,14 +99,7 @@ export async function updateStatistics(
 ): Promise<StatisticsDocument> {
   assertValidId(id);
 
-  const statistics = await Statistics.findByIdAndUpdate(
-    id,
-    input,
-    {
-      new: true,
-      runValidators: true,
-    },
-  ).exec();
+  const statistics = await Statistics.findById(id).exec();
 
   if (!statistics) {
     throw new StatisticsServiceError(
@@ -114,6 +107,17 @@ export async function updateStatistics(
       404,
     );
   }
+
+  statistics.set({
+    label: input.label,
+    value: input.value,
+    prefix: input.prefix ?? "",
+    suffix: input.suffix ?? "",
+    displayOrder: input.displayOrder,
+    status: input.status,
+  });
+
+  await statistics.save();
 
   return statistics;
 }
