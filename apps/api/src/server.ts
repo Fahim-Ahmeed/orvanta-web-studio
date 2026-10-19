@@ -21,7 +21,7 @@ import workProcessRoutes from "./features/work-process/routes/work-process.route
 import faqRoutes from "./features/faqs/routes/faq.routes";
 import pageRoutes from "./features/pages/routes/page.routes";
 import designSettingsRoutes from "./features/design-settings/routes/design-settings.routes";
-
+import contactInquiryRoutes from "./features/contact-inquiries/routes/contact-inquiry.routes";
 const app = express();
 
 app.disable("x-powered-by");
@@ -100,6 +100,7 @@ app.use("/api/work-process", workProcessRoutes);
 app.use("/api/faqs", faqRoutes);
 app.use("/api/pages", pageRoutes);
 app.use("/api/design-settings", designSettingsRoutes);
+app.use("/api/contact-inquiries", contactInquiryRoutes);
 
 app.use(errorMiddleware);
 

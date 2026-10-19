@@ -75,3 +75,57 @@ export async function fetchPublicApi<T>(
 
   return payload as T;
 }
+
+export async function postPublicApi<T>(
+  path: string,
+  body: unknown,
+): Promise<T> {
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${normalizedPath}`, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new PublicApiError(
+      "Unable to connect to the public API. Please try again.",
+      503,
+    );
+  }
+
+  const payload: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof payload === "object" &&
+      payload !== null &&
+      "message" in payload &&
+      typeof payload.message === "string"
+        ? payload.message
+        : "Your message could not be submitted. Please try again.";
+
+    throw new PublicApiError(message, response.status);
+  }
+
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    !("success" in payload) ||
+    payload.success !== true
+  ) {
+    throw new PublicApiError(
+      "The API returned an invalid response.",
+      response.status,
+    );
+  }
+
+  return payload as T;
+}

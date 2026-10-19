@@ -29,6 +29,7 @@ tagTypes: [
   "FAQs",
   "Pages",
   "DesignSettings",
+  "ContactInquiries",
 ],
 
   endpoints: () => ({}),

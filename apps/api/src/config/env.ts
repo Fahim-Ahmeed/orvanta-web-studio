@@ -99,6 +99,9 @@ export const env = {
   ADMIN_ORIGINS: adminOrigins,
   CUSTOMER_ORIGINS: customerOrigins,
   COOKIE_NAME: cookieName,
+  RESEND_API_KEY: process.env.RESEND_API_KEY?.trim() ?? "",
+  EMAIL_FROM:
+  process.env.EMAIL_FROM?.trim() || "onboarding@resend.dev",
   COOKIE_SECURE: nodeEnv === "production",
   COOKIE_SAME_SITE:
     nodeEnv === "production" ? ("none" as const) : ("lax" as const),

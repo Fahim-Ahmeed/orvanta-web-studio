@@ -1,0 +1,570 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+
+import {
+  useGetLeadsQuery,
+  useUpdateLeadStatusMutation,
+  useSendLeadReplyMutation,
+} from "../api/leadsApi";
+
+import type { Lead, LeadStatus } from "../types/lead.types";
+
+type StatusFilter = LeadStatus | "all";
+
+const statusLabels: Record<LeadStatus, string> = {
+  new: "New",
+  in_progress: "In Progress",
+  replied: "Replied",
+  closed: "Closed",
+};
+
+function getErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "data" in error) {
+    const data = error.data;
+
+    if (
+      typeof data === "object" &&
+      data !== null &&
+      "message" in data &&
+      typeof data.message === "string"
+    ) {
+      return data.message;
+    }
+  }
+
+  return "Something went wrong. Please try again.";
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown date";
+  }
+
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+export default function LeadsPageContent() {
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState<StatusFilter>("all");
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+
+  const [replySubject, setReplySubject] = useState("");
+  const [replyMessage, setReplyMessage] = useState("");
+  const [showReplyForm, setShowReplyForm] = useState(false);
+
+  const { data, isLoading, isFetching, error, refetch } = useGetLeadsQuery({
+    page,
+    status,
+  });
+
+  const [updateLeadStatus, updateState] = useUpdateLeadStatusMutation();
+  const [sendLeadReply, replyState] = useSendLeadReplyMutation();
+
+  const leads = data?.inquiries ?? [];
+  const pagination = data?.pagination;
+  const replyHistory = selectedLead?.replyHistory ?? [];
+
+  function resetReplyForm() {
+    setReplySubject("");
+    setReplyMessage("");
+    setShowReplyForm(false);
+  }
+
+  async function handleSendReply() {
+    if (!selectedLead) return;
+
+    if (!replySubject.trim() || !replyMessage.trim()) {
+      toast.error("Subject and message are required.");
+      return;
+    }
+
+    try {
+      const response = await sendLeadReply({
+        id: selectedLead._id,
+        subject: replySubject.trim(),
+        message: replyMessage.trim(),
+      }).unwrap();
+
+      setSelectedLead(response.inquiry);
+      resetReplyForm();
+
+      toast.success("Reply email sent successfully.");
+    } catch (requestError) {
+      toast.error(getErrorMessage(requestError));
+    }
+  }
+
+  async function handleStatusChange(lead: Lead, nextStatus: LeadStatus) {
+    if (lead.status === nextStatus) return;
+
+    try {
+      const response = await updateLeadStatus({
+        id: lead._id,
+        status: nextStatus,
+      }).unwrap();
+
+      setSelectedLead((current) =>
+        current?._id === lead._id ? response.inquiry : current,
+      );
+
+      toast.success("Inquiry status updated.");
+    } catch (requestError) {
+      toast.error(getErrorMessage(requestError));
+    }
+  }
+
+  function handleFilterChange(nextStatus: StatusFilter) {
+    setStatus(nextStatus);
+    setPage(1);
+    setSelectedLead(null);
+    resetReplyForm();
+  }
+
+  function handleSelectLead(lead: Lead) {
+    if (selectedLead?._id === lead._id) {
+      setSelectedLead(null);
+      resetReplyForm();
+      return;
+    }
+
+    setSelectedLead(lead);
+    resetReplyForm();
+  }
+
+  return (
+    <div className="space-y-6">
+      <header>
+        <h1 className="text-2xl font-semibold text-slate-900">
+          Leads &amp; Inquiries
+        </h1>
+        <p className="mt-2 text-sm text-slate-600">
+          Review potential client inquiries and manage follow-up status.
+        </p>
+      </header>
+
+      {/* Summary filters */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {(
+          [
+            ["all", "All inquiries"],
+            ["new", "New"],
+            ["in_progress", "In progress"],
+            ["replied", "Replied"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => handleFilterChange(value)}
+            className={`rounded-2xl border bg-white p-4 text-left transition ${
+              status === value
+                ? "border-slate-900 ring-1 ring-slate-900"
+                : "border-slate-200 hover:border-slate-400"
+            }`}
+          >
+            <p className="text-sm text-slate-500">{label}</p>
+            <p className="mt-2 text-2xl font-semibold text-slate-900">
+              {value === "all"
+                ? (data?.pagination.total ?? "—")
+                : status === value
+                  ? (data?.pagination.total ?? "—")
+                  : "View filter"}
+            </p>
+          </button>
+        ))}
+      </section>
+
+      {/* Inquiry inbox */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-slate-900">
+              Inquiry inbox
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {pagination
+                ? `${pagination.total} matching inquiries`
+                : "Review submitted messages"}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <select
+              value={status}
+              onChange={(event) =>
+                handleFilterChange(event.target.value as StatusFilter)
+              }
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+              aria-label="Filter inquiries by status"
+            >
+              <option value="all">All statuses</option>
+              <option value="new">New</option>
+              <option value="in_progress">In Progress</option>
+              <option value="replied">Replied</option>
+              <option value="closed">Closed</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {isFetching ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+        </div>
+
+        {isLoading ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+            Loading inquiries...
+          </div>
+        ) : error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-6">
+            <p className="text-sm text-red-700">{getErrorMessage(error)}</p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="mt-3 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700"
+            >
+              Try again
+            </button>
+          </div>
+        ) : leads.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center">
+            <h3 className="font-medium text-slate-900">No inquiries found</h3>
+            <p className="mt-2 text-sm text-slate-500">
+              New customer messages will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-5 py-4">Contact</th>
+                    <th className="px-5 py-4">Service</th>
+                    <th className="px-5 py-4">Received</th>
+                    <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">Details</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-slate-100">
+                  {leads.map((lead) => (
+                    <tr key={lead._id} className="align-top">
+                      <td className="px-5 py-4">
+                        <p className="font-medium text-slate-900">
+                          {lead.name}
+                        </p>
+                        <a
+                          href={`mailto:${lead.email}`}
+                          className="mt-1 block text-slate-500 hover:text-slate-900"
+                        >
+                          {lead.email}
+                        </a>
+                        {lead.company && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            {lead.company}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="px-5 py-4 text-slate-600">
+                        {lead.service || "Not specified"}
+                      </td>
+
+                      <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                        {formatDate(lead.createdAt)}
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <select
+                          value={lead.status}
+                          disabled={updateState.isLoading}
+                          onChange={(event) =>
+                            void handleStatusChange(
+                              lead,
+                              event.target.value as LeadStatus,
+                            )
+                          }
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs text-slate-700 disabled:opacity-50"
+                          aria-label={`Status for ${lead.name}`}
+                        >
+                          {Object.entries(statusLabels).map(
+                            ([value, label]) => (
+                              <option key={value} value={value}>
+                                {label}
+                              </option>
+                            ),
+                          )}
+                        </select>
+                      </td>
+
+                      <td className="px-5 py-4">
+                        <button
+                          type="button"
+                          onClick={() => handleSelectLead(lead)}
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          {selectedLead?._id === lead._id
+                            ? "Hide details"
+                            : "View message"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Selected inquiry details */}
+            {selectedLead && (
+              <div className="border-t border-slate-200 bg-slate-50 p-5 sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold text-slate-900">
+                      {selectedLead.subject || "Contact inquiry"}
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-500">
+                      From {selectedLead.name} ·{" "}
+                      {formatDate(selectedLead.createdAt)}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedLead(null);
+                      resetReplyForm();
+                    }}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-700"
+                  >
+                    Close details
+                  </button>
+                </div>
+
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs font-medium uppercase text-slate-500">
+                      Email
+                    </p>
+                    <a
+                      href={`mailto:${selectedLead.email}`}
+                      className="mt-1 block break-all text-sm text-slate-900 underline"
+                    >
+                      {selectedLead.email}
+                    </a>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium uppercase text-slate-500">
+                      Service
+                    </p>
+                    <p className="mt-1 text-sm text-slate-900">
+                      {selectedLead.service || "Not specified"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium uppercase text-slate-500">
+                      Company
+                    </p>
+                    <p className="mt-1 text-sm text-slate-900">
+                      {selectedLead.company || "Not specified"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium uppercase text-slate-500">
+                      Status
+                    </p>
+                    <p className="mt-1 text-sm text-slate-900">
+                      {statusLabels[selectedLead.status]}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Original inquiry */}
+                <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5">
+                  <h4 className="text-sm font-semibold text-slate-900">
+                    Original inquiry
+                  </h4>
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
+                    {selectedLead.message}
+                  </p>
+                </div>
+
+                {/* Reply history */}
+                <div className="mt-6">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-base font-semibold text-slate-900">
+                      Reply History
+                    </h4>
+                    <span className="rounded-full bg-slate-200 px-3 py-1 text-xs font-medium text-slate-700">
+                      {replyHistory.length}{" "}
+                      {replyHistory.length === 1 ? "reply" : "replies"}
+                    </span>
+                  </div>
+
+                  {replyHistory.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5">
+                      <p className="text-sm text-slate-500">
+                        No replies have been recorded for this inquiry yet.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {[...replyHistory].reverse().map((reply, index) => (
+                        <article
+                          key={
+                            reply._id ??
+                            `${reply.providerEmailId ?? "reply"}-${reply.sentAt}-${index}`
+                          }
+                          className="rounded-xl border border-slate-200 bg-white p-5"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="flex items-start gap-3">
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                                <span aria-hidden="true">↗</span>
+                              </div>
+                              <div className="min-w-0">
+                                <h5 className="break-words font-semibold text-slate-900">
+                                  {reply.subject}
+                                </h5>
+                                <p className="mt-1 break-all text-xs text-slate-500">
+                                  To: {selectedLead.email}
+                                </p>
+                              </div>
+                            </div>
+
+                            <span className="text-xs text-slate-500">
+                              {formatDate(reply.sentAt)}
+                            </span>
+                          </div>
+
+                          <div className="mt-4 border-t border-slate-100 pt-4">
+                            <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
+                              {reply.message}
+                            </p>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Compose reply */}
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    onClick={() => setShowReplyForm((current) => !current)}
+                    className="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-medium text-white transition hover:bg-slate-700"
+                  >
+                    {showReplyForm ? "Cancel reply" : "Compose reply"}
+                  </button>
+
+                  {showReplyForm && (
+                    <div className="mt-4 rounded-xl border border-slate-200 bg-white p-5">
+                      <h4 className="text-base font-semibold text-slate-900">
+                        Reply to {selectedLead.name}
+                      </h4>
+
+                      <p className="mt-1 text-sm text-slate-500">
+                        To: {selectedLead.email}
+                      </p>
+
+                      <label className="mt-4 block text-sm font-medium text-slate-700">
+                        Subject
+                        <input
+                          type="text"
+                          maxLength={200}
+                          value={replySubject}
+                          onChange={(event) =>
+                            setReplySubject(event.target.value)
+                          }
+                          placeholder="Email subject"
+                          className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-slate-500"
+                          required
+                        />
+                      </label>
+
+                      <label className="mt-4 block text-sm font-medium text-slate-700">
+                        Message
+                        <textarea
+                          rows={6}
+                          maxLength={5000}
+                          value={replyMessage}
+                          onChange={(event) =>
+                            setReplyMessage(event.target.value)
+                          }
+                          placeholder="Write your reply..."
+                          className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3 text-sm outline-none focus:border-slate-500"
+                          required
+                        />
+                      </label>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleSendReply()}
+                        disabled={
+                          replyState.isLoading ||
+                          !replySubject.trim() ||
+                          !replyMessage.trim()
+                        }
+                        className="mt-4 inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-3 text-sm font-medium text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {replyState.isLoading ? "Sending..." : "Send Reply"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Pagination */}
+        {pagination && pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">
+              Page {pagination.page} of {pagination.totalPages}
+            </p>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1 || isFetching}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+              >
+                Previous
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setPage((current) =>
+                    Math.min(pagination.totalPages, current + 1),
+                  )
+                }
+                disabled={page >= pagination.totalPages || isFetching}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

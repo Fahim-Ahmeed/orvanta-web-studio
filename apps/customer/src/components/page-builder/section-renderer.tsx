@@ -13,6 +13,7 @@ import { StatisticsSection } from "@/components/page-builder/sections/statistics
 import Link from "next/link";
 import Image from "next/image";
 import { SectionReveal } from "@/components/page-builder/section-reveal";
+import { ContactForm } from "@/components/page-builder/sections/contact-form";
 import { MediaImage } from "@/components/page-builder/media-image";
 import type { ResolvedMedia } from "@/components/page-builder/media-image";
 interface SectionRendererProps {
@@ -733,102 +734,35 @@ function SectionContent({
 
     case "contact":
       return (
-        <div className="grid gap-8 md:grid-cols-2">
+        <div
+          className={`grid items-start gap-8 ${
+            section.variant === "centered"
+              ? "mx-auto max-w-3xl grid-cols-1"
+              : "md:grid-cols-2"
+          }`}
+        >
           <SectionHeading title={title} description={description} />
 
-          <div className="rounded-2xl bg-[var(--site-surface)] p-6">
-            <p className="leading-7 text-[var(--site-muted)]">
-              Get in touch to discuss your project and requirements.
-            </p>
-
-            <Link
-              href="/contact"
-              className="mt-5 inline-flex rounded-full bg-[var(--site-primary)] px-6 py-3 text-sm font-semibold text-[var(--site-primary-foreground)]"
-            >
-              Contact Us
-            </Link>
-          </div>
-        </div>
-      );
-
-    case "cta": {
-      const buttonLabel = getText(settings, "buttonLabel", "Contact Us");
-      const rawHref = getText(settings, "buttonHref", "/contact").trim();
-      const href = /^(\/(?!\/)|#|https:\/\/|http:\/\/|mailto:|tel:)/i.test(
-        rawHref,
-      )
-        ? rawHref
-        : "/contact";
-
-      const buttonClass =
-        "inline-flex min-h-12 w-fit items-center justify-center gap-2 rounded-full " +
-        "bg-white px-6 py-3 text-sm font-semibold text-slate-950 " +
-        "transition hover:bg-slate-100 focus-visible:outline " +
-        "focus-visible:outline-2 focus-visible:outline-offset-4 " +
-        "focus-visible:outline-white";
-
-      const button = href.startsWith("/") ? (
-        <Link href={href} className={buttonClass}>
-          {buttonLabel}
-          <span aria-hidden="true">→</span>
-        </Link>
-      ) : (
-        <a
-          href={href}
-          className={buttonClass}
-          target={/^https?:\/\//i.test(href) ? "_blank" : undefined}
-          rel={/^https?:\/\//i.test(href) ? "noopener noreferrer" : undefined}
-        >
-          {buttonLabel}
-          <span aria-hidden="true">→</span>
-        </a>
-      );
-
-      if (section.variant === "split") {
-        return (
-          <div className="relative isolate overflow-hidden rounded-3xl bg-[var(--site-primary)] p-6 text-[var(--site-primary-foreground)] sm:p-10 lg:p-14">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full border border-white/15 sm:size-80"
-            />
-
-            <div className="relative grid items-center gap-8 md:grid-cols-[1fr_auto] md:gap-12">
-              <div className="max-w-3xl">
-                <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                  {title || "Ready to Get Started?"}
-                </h2>
-
-                {description ? (
-                  <p className="mt-4 max-w-2xl whitespace-pre-line text-sm leading-7 opacity-90 sm:text-base sm:leading-8">
-                    {description}
-                  </p>
-                ) : null}
-              </div>
-
-              {button}
+          {settings.formEnabled === true ? (
+            <div className="min-w-0 rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-5 sm:p-7">
+              <ContactForm />
             </div>
-          </div>
-        );
-      }
-
-      return (
-        <div className="relative isolate overflow-hidden rounded-3xl bg-[var(--site-primary)] px-6 py-12 text-center text-[var(--site-primary-foreground)] sm:px-10 sm:py-16 lg:px-16">
-          <div className="relative mx-auto flex max-w-3xl flex-col items-center">
-            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-              {title || "Ready to Get Started?"}
-            </h2>
-
-            {description ? (
-              <p className="mt-4 max-w-2xl whitespace-pre-line text-sm leading-7 opacity-90 sm:text-base sm:leading-8">
-                {description}
+          ) : (
+            <div className="rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-6">
+              <p className="leading-7 text-[var(--site-muted)]">
+                Get in touch to discuss your project and requirements.
               </p>
-            ) : null}
-
-            <div className="mt-8">{button}</div>
-          </div>
+              <Link
+                href="/contact"
+                className="mt-5 inline-flex rounded-full bg-[var(--site-primary)] px-6 py-3 text-sm font-semibold text-[var(--site-primary-foreground)]"
+              >
+                Contact Us
+              </Link>
+            </div>
+          )}
         </div>
       );
-    }
+
     default:
       return null;
   }
