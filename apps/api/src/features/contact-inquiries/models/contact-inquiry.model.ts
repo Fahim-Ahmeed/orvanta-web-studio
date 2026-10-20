@@ -20,6 +20,12 @@ const contactInquirySchema = new Schema(
       lowercase: true,
       maxlength: 254,
     },
+    phoneNumber: {
+      type: String,
+      trim: true,
+      maxlength: 25,
+      default: "",
+    },
     company: {
       type: String,
       trim: true,
@@ -52,31 +58,31 @@ const contactInquirySchema = new Schema(
       default: "new",
     },
     replyHistory: {
-  type: [
-    {
-      subject: {
-        type: String,
-        required: true,
-        maxlength: 200,
-      },
-      message: {
-        type: String,
-        required: true,
-        maxlength: 5000,
-      },
-      sentAt: {
-        type: Date,
-        required: true,
-        default: Date.now,
-      },
-      providerEmailId: {
-        type: String,
-        default: "",
-      },
+      type: [
+        {
+          subject: {
+            type: String,
+            required: true,
+            maxlength: 200,
+          },
+          message: {
+            type: String,
+            required: true,
+            maxlength: 5000,
+          },
+          sentAt: {
+            type: Date,
+            required: true,
+            default: Date.now,
+          },
+          providerEmailId: {
+            type: String,
+            default: "",
+          },
+        },
+      ],
+      default: [],
     },
-  ],
-  default: [],
-},
   },
   {
     timestamps: true,

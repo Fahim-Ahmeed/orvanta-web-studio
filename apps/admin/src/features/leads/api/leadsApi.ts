@@ -1,5 +1,4 @@
-
-import { baseApi } from "../../../lib/baseApi";
+﻿import { baseApi } from "../../../lib/baseApi";
 
 import type {
   LeadListResponse,
@@ -7,6 +6,9 @@ import type {
   LeadStatus,
   UpdateLeadStatusInput,
   SendLeadReplyInput,
+  WhatsAppHistoryResponse,
+  SendWhatsAppMessageInput,
+  SendWhatsAppMessageResponse,
 } from "../types/lead.types";
 
 export const leadsApi = baseApi.injectEndpoints({
@@ -16,9 +18,7 @@ export const leadsApi = baseApi.injectEndpoints({
       { page: number; status?: LeadStatus | "all" }
     >({
       query: ({ page, status = "all" }) => {
-        const params = new URLSearchParams({
-          page: String(page),
-        });
+        const params = new URLSearchParams({ page: String(page) });
 
         if (status !== "all") {
           params.set("status", status);
@@ -33,22 +33,13 @@ export const leadsApi = baseApi.injectEndpoints({
                 type: "ContactInquiries" as const,
                 id: _id,
               })),
-              {
-                type: "ContactInquiries" as const,
-                id: "LIST",
-              },
+              { type: "ContactInquiries" as const, id: "LIST" },
             ]
-          : [
-              {
-                type: "ContactInquiries" as const,
-                id: "LIST",
-              },
-            ],
+          : [{ type: "ContactInquiries" as const, id: "LIST" }],
     }),
 
     getLeadById: builder.query<LeadResponse, string>({
-      query: (id) =>
-        `contact-inquiries/${encodeURIComponent(id)}`,
+      query: (id) => `contact-inquiries/${encodeURIComponent(id)}`,
       providesTags: (_result, _error, id) => [
         { type: "ContactInquiries", id },
       ],
@@ -68,19 +59,45 @@ export const leadsApi = baseApi.injectEndpoints({
         { type: "ContactInquiries", id: "LIST" },
       ],
     }),
-        sendLeadReply: builder.mutation<
-    LeadResponse,
-    SendLeadReplyInput
+
+    sendLeadReply: builder.mutation<
+      LeadResponse,
+      SendLeadReplyInput
     >({
-    query: ({ id, subject, message }) => ({
+      query: ({ id, subject, message }) => ({
         url: `contact-inquiries/${encodeURIComponent(id)}/reply`,
         method: "POST",
         body: { subject, message },
-    }),
-    invalidatesTags: (_result, _error, { id }) => [
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
         { type: "ContactInquiries", id },
         { type: "ContactInquiries", id: "LIST" },
-    ],
+      ],
+    }),
+
+    getWhatsAppHistory: builder.query<
+      WhatsAppHistoryResponse,
+      string
+    >({
+      query: (id) =>
+        `contact-inquiries/${encodeURIComponent(id)}/whatsapp`,
+      providesTags: (_result, _error, id) => [
+        { type: "ContactInquiries", id: `WHATSAPP-${id}` },
+      ],
+    }),
+
+    sendWhatsAppMessage: builder.mutation<
+      SendWhatsAppMessageResponse,
+      SendWhatsAppMessageInput
+    >({
+      query: ({ id, message }) => ({
+        url: `contact-inquiries/${encodeURIComponent(id)}/whatsapp`,
+        method: "POST",
+        body: { message },
+      }),
+      invalidatesTags: (_result, _error, { id }) => [
+        { type: "ContactInquiries", id: `WHATSAPP-${id}` },
+      ],
     }),
   }),
 });
@@ -90,4 +107,6 @@ export const {
   useGetLeadByIdQuery,
   useUpdateLeadStatusMutation,
   useSendLeadReplyMutation,
+  useGetWhatsAppHistoryQuery,
+  useSendWhatsAppMessageMutation,
 } = leadsApi;

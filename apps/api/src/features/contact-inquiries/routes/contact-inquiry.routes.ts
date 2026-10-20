@@ -1,6 +1,11 @@
 
 import { Router } from "express";
-
+import {
+  sendWhatsAppMessageController,
+} from "../controllers/whatsapp.controller";
+import {
+  getWhatsAppMessageHistoryController,
+} from "../controllers/whatsapp-history.controller";
 import {
   contactSubmissionRateLimiter,
   submitContactInquiryController,
@@ -66,6 +71,23 @@ router.patch(
   requireAdmin,
   verifyRequestOrigin,
   updateContactInquiryStatusController,
+);
+
+
+// Admin-only WhatsApp messaging.
+router.post(
+  "/:id/whatsapp",
+  requireAdmin,
+  verifyRequestOrigin,
+  sendWhatsAppMessageController,
+);
+
+
+// Admin-only WhatsApp message history.
+router.get(
+  "/:id/whatsapp",
+  requireAdmin,
+  getWhatsAppMessageHistoryController,
 );
 
 export default router;

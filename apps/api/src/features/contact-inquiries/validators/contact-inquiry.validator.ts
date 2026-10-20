@@ -12,6 +12,7 @@ export type ContactInquiryStatus =
 export interface ValidatedContactInquiryInput {
   name: string;
   email: string;
+  phoneNumber: string;
   company: string;
   service: string;
   subject: string;
@@ -21,6 +22,7 @@ export interface ValidatedContactInquiryInput {
 const allowedFields = new Set([
   "name",
   "email",
+  "phoneNumber",
   "company",
   "service",
   "subject",
@@ -60,6 +62,34 @@ function optionalText(
     return {
       success: false,
       message: `${field} must not exceed ${maxLength} characters.`,
+    };
+  }
+
+  return { success: true, data: value };
+}
+
+function validateOptionalPhoneNumber(
+  input: unknown,
+): ValidationResult<string> {
+  const result = optionalText(input, "phoneNumber", 25);
+
+  if (!result.success) {
+    return result;
+  }
+
+  const rawValue = result.data ?? "";
+
+  if (!rawValue) {
+    return { success: true, data: "" };
+  }
+
+  const value = rawValue.replace(/[\s().-]/g, "");
+
+  if (!/^\+?[1-9]\d{7,14}$/.test(value)) {
+    return {
+      success: false,
+      message:
+        "Enter a valid phone number with country code, e.g. +8801XXXXXXXXX.",
     };
   }
 
@@ -136,11 +166,19 @@ export function validateContactInquiryInput(
     };
   }
 
+  const phoneNumber = validateOptionalPhoneNumber(
+    input.phoneNumber,
+  );
   const company = optionalText(input.company, "company", 150);
   const service = optionalText(input.service, "service", 100);
   const subject = optionalText(input.subject, "subject", 200);
 
-  for (const result of [company, service, subject]) {
+  for (const result of [
+    phoneNumber,
+    company,
+    service,
+    subject,
+  ]) {
     if (!result.success) {
       return {
         success: false,
@@ -164,9 +202,10 @@ export function validateContactInquiryInput(
     data: {
       name,
       email,
-      company: company.data!,
-      service: service.data!,
-      subject: subject.data!,
+      phoneNumber: phoneNumber.data ?? "",
+      company: company.data ?? "",
+      service: service.data ?? "",
+      subject: subject.data ?? "",
       message,
     },
   };
@@ -211,6 +250,7 @@ export function validateContactInquiryStatus(
     },
   };
 }
+
 export interface ContactInquiryReplyInput {
   subject: string;
   message: string;
@@ -221,31 +261,40 @@ export function validateContactInquiryReply(
 ):
   | { success: true; data: ContactInquiryReplyInput }
   | { success: false; message: string } {
-  if (!input || typeof input !== "object") {
+  if (!isRecord(input)) {
     return {
       success: false,
       message: "A valid reply body is required.",
     };
   }
 
-  const body = input as Record<string, unknown>;
+  if (
+    Object.keys(input).some(
+      (key) => key !== "subject" && key !== "message",
+    )
+  ) {
+    return {
+      success: false,
+      message: "Reply body contains an unknown field.",
+    };
+  }
 
-  if (typeof body.subject !== "string") {
+  if (typeof input.subject !== "string") {
     return {
       success: false,
       message: "Subject is required.",
     };
   }
 
-  if (typeof body.message !== "string") {
+  if (typeof input.message !== "string") {
     return {
       success: false,
       message: "Message is required.",
     };
   }
 
-  const subject = body.subject.trim();
-  const message = body.message.trim();
+  const subject = input.subject.trim();
+  const message = input.message.trim();
 
   if (!subject || subject.length > 200) {
     return {

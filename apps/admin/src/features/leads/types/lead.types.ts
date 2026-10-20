@@ -1,4 +1,4 @@
-export type LeadStatus =
+﻿export type LeadStatus =
   | "new"
   | "in_progress"
   | "replied"
@@ -12,10 +12,37 @@ export interface LeadReplyHistoryItem {
   providerEmailId?: string;
 }
 
+export type WhatsAppMessageStatus =
+  | "pending"
+  | "sent"
+  | "delivered"
+  | "read"
+  | "failed"
+  | "received";
+
+export interface WhatsAppMessageItem {
+  _id: string;
+  inquiryId: string;
+  recipientPhoneNumber: string;
+  message: string;
+  direction: "outbound" | "inbound";
+  status: WhatsAppMessageStatus;
+  providerMessageId?: string;
+  errorCode?: string;
+  errorMessage?: string;
+  sentAt?: string | null;
+  deliveredAt?: string | null;
+  readAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  providerTimestamp?: string | null;
+}
+
 export interface Lead {
   _id: string;
   name: string;
   email: string;
+  phoneNumber?: string;
   company: string;
   service: string;
   subject: string;
@@ -53,4 +80,21 @@ export interface SendLeadReplyInput {
   id: string;
   subject: string;
   message: string;
+}
+
+export interface WhatsAppHistoryResponse {
+  success: boolean;
+  message: string;
+  messages: WhatsAppMessageItem[];
+}
+
+export interface SendWhatsAppMessageInput {
+  id: string;
+  message: string;
+}
+
+export interface SendWhatsAppMessageResponse {
+  success: boolean;
+  message: string;
+  whatsappMessage: WhatsAppMessageItem;
 }

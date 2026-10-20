@@ -6,7 +6,10 @@ import cookieParser from "cookie-parser";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { env } from "./config/env";
 import { connectDatabase } from "./config/database";
-
+import {
+  receiveWhatsAppWebhookController,
+  verifyWhatsAppWebhookController,
+} from "./features/contact-inquiries/controllers/whatsapp-webhook.controller";
 import authRoutes from "./features/authentication/routes/auth.routes";
 import projectRoutes from "./features/projects/routes/project.routes";
 import mediaRoutes from "./features/media/routes/media.routes";
@@ -46,7 +49,19 @@ app.use(
     credentials: true,
   }),
 );
+app.get(
+  "/api/whatsapp/webhook",
+  verifyWhatsAppWebhookController
+);
 
+app.post(
+  "/api/whatsapp/webhook",
+  express.raw({
+    type: "application/json",
+    limit: "1mb",
+  }),
+  receiveWhatsAppWebhookController
+);
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 

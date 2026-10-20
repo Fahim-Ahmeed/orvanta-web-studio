@@ -11,6 +11,7 @@ interface ContactSubmissionResponse {
 const initialForm = {
   name: "",
   email: "",
+  phoneNumber: "",
   company: "",
   service: "",
   subject: "",
@@ -102,6 +103,29 @@ export function ContactForm() {
 
       <div className="grid gap-5 sm:grid-cols-2">
         <label className="block text-sm font-medium">
+          WhatsApp number
+          <input
+            className={fieldClass}
+            type="tel"
+            name="phoneNumber"
+            autoComplete="tel"
+            inputMode="tel"
+            maxLength={25}
+            placeholder="+8801XXXXXXXXX"
+            value={form.phoneNumber}
+            onChange={(event) => updateField("phoneNumber", event.target.value)}
+            aria-describedby="contact-phone-hint"
+          />
+          <span
+            id="contact-phone-hint"
+            className="mt-1 block text-xs font-normal text-[var(--site-muted)]"
+          >
+            Include your country code if you would like us to contact you on
+            WhatsApp.
+          </span>
+        </label>
+
+        <label className="block text-sm font-medium">
           Company
           <input
             className={fieldClass}
@@ -112,24 +136,24 @@ export function ContactForm() {
             onChange={(event) => updateField("company", event.target.value)}
           />
         </label>
-
-        <label className="block text-sm font-medium">
-          Service
-          <select
-            className={fieldClass}
-            name="service"
-            value={form.service}
-            onChange={(event) => updateField("service", event.target.value)}
-          >
-            <option value="">Select a service</option>
-            <option value="Web Development">Web Development</option>
-            <option value="E-commerce">E-commerce</option>
-            <option value="Custom Software">Custom Software</option>
-            <option value="Business Automation">Business Automation</option>
-            <option value="Other">Other</option>
-          </select>
-        </label>
       </div>
+
+      <label className="block text-sm font-medium">
+        Service
+        <select
+          className={fieldClass}
+          name="service"
+          value={form.service}
+          onChange={(event) => updateField("service", event.target.value)}
+        >
+          <option value="">Select a service</option>
+          <option value="Web Development">Web Development</option>
+          <option value="E-commerce">E-commerce</option>
+          <option value="Custom Software">Custom Software</option>
+          <option value="Business Automation">Business Automation</option>
+          <option value="Other">Other</option>
+        </select>
+      </label>
 
       <label className="block text-sm font-medium">
         Subject
