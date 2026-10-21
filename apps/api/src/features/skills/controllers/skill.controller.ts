@@ -102,7 +102,7 @@ export async function getSkillsController(
     handleSkillError(error, next, res);
   }
 }
-
+//check
 export async function getPublicSkillsController(
   req: Request,
   res: Response,
