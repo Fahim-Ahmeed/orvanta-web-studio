@@ -50,6 +50,31 @@ export interface FooterColumn {
   visible: boolean;
 }
 
+export type ContactChannel =
+  | "whatsapp"
+  | "phone"
+  | "email"
+  | "messenger"
+  | "custom";
+
+export interface ContactWidgetItem {
+  id: string;
+  type: ContactChannel;
+  label: string;
+  target: string;
+  visible: boolean;
+  displayOrder: number;
+}
+
+export interface ContactWidgetSettings {
+  enabled: boolean;
+  title: string;
+  style: "expand";
+  scope: "all";
+  position: "bottom-right" | "bottom-left";
+  items: ContactWidgetItem[];
+}
+
 
 export interface SiteSettings {
   homepageSlug: string;
@@ -66,6 +91,7 @@ export interface SiteSettings {
     columns: FooterColumn[];
     socialLinks: SiteLink[];
   };
+  contactWidget: ContactWidgetSettings;
 }
 
 export interface PublishedDesignSnapshot {

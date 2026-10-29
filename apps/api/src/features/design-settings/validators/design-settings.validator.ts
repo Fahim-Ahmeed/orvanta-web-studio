@@ -5,6 +5,9 @@ import type {
   SiteSettings,
   SiteLink,
   FooterColumn,
+  ContactWidgetSettings,
+  ContactWidgetItem,
+  ContactChannel,
 } from "../models/design-settings.model";
 
 const ALLOWED_ROOT_FIELDS = new Set([
@@ -574,17 +577,298 @@ function validateFooterColumns(
 
   return { success: true, data: columns };
 }
+const CONTACT_WIDGET_FIELDS = new Set([
+  "enabled",
+  "title",
+  "style",
+  "scope",
+  "position",
+  "items",
+]);
 
+const CONTACT_WIDGET_ITEM_FIELDS = new Set([
+  "id",
+  "type",
+  "label",
+  "target",
+  "visible",
+  "displayOrder",
+]);
+
+function validateContactTarget(
+  type: ContactChannel,
+  target: string,
+  field: string,
+): string | null {
+  if (!target) return null;
+
+  if (type === "phone") {
+    return /^\+?[\d\s().-]{5,30}$/.test(target)
+      ? null
+      : `${field} must be a valid phone number.`;
+  }
+
+  if (type === "email") {
+    const email = target.startsWith("mailto:")
+      ? target.slice(7)
+      : target;
+
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      ? null
+      : `${field} must be a valid email address.`;
+  }
+
+  let url: URL;
+
+  try {
+    url = new URL(target);
+  } catch {
+    return {
+      whatsapp: `${field} must be a valid HTTPS wa.me URL.`,
+      messenger: `${field} must be a valid HTTPS Messenger URL.`,
+      custom: `${field} must be a valid HTTPS URL.`,
+      phone: `${field} must be a valid phone number.`,
+      email: `${field} must be a valid email address.`,
+    }[type];
+  }
+
+  if (url.protocol !== "https:" || url.username || url.password) {
+    return `${field} must use HTTPS without URL credentials.`;
+  }
+
+  if (type === "whatsapp" && url.hostname !== "wa.me") {
+    return `${field} must use wa.me.`;
+  }
+
+  if (
+    type === "messenger" &&
+    !["m.me", "www.messenger.com", "messenger.com"].includes(
+      url.hostname,
+    )
+  ) {
+    return `${field} must use an approved Messenger domain.`;
+  }
+
+  return null;
+}
+
+function validateContactWidget(
+  input: unknown,
+): ValidationResult<ContactWidgetSettings> {
+  if (
+    !isRecord(input) ||
+    !hasOnlyAllowedFields(input, CONTACT_WIDGET_FIELDS)
+  ) {
+    return {
+      success: false,
+      message: "contactWidget settings are invalid.",
+    };
+  }
+
+  if (typeof input.enabled !== "boolean") {
+    return {
+      success: false,
+      message: "contactWidget.enabled must be a boolean.",
+    };
+  }
+
+  const titleError = validateNonEmptyString(
+    input.title,
+    "contactWidget.title",
+    100,
+  );
+
+  if (titleError) {
+    return { success: false, message: titleError };
+  }
+
+  if (input.style !== "expand") {
+    return {
+      success: false,
+      message: "contactWidget.style must be expand.",
+    };
+  }
+
+  if (input.scope !== "all") {
+    return {
+      success: false,
+      message: "contactWidget.scope must be all.",
+    };
+  }
+
+  if (
+    input.position !== "bottom-right" &&
+    input.position !== "bottom-left"
+  ) {
+    return {
+      success: false,
+      message:
+        "contactWidget.position must be bottom-right or bottom-left.",
+    };
+  }
+
+  if (!Array.isArray(input.items) || input.items.length > 5) {
+    return {
+      success: false,
+      message: "contactWidget.items must contain at most 5 items.",
+    };
+  }
+
+  const items: ContactWidgetItem[] = [];
+  const ids = new Set<string>();
+
+  for (let index = 0; index < input.items.length; index += 1) {
+    const item = input.items[index];
+    const field = `contactWidget.items[${index}]`;
+
+    if (
+      !isRecord(item) ||
+      !hasOnlyAllowedFields(item, CONTACT_WIDGET_ITEM_FIELDS)
+    ) {
+      return {
+        success: false,
+        message: `${field} is invalid.`,
+      };
+    }
+
+    const idError = validateNonEmptyString(
+      item.id,
+      `${field}.id`,
+      100,
+    );
+
+    if (idError) {
+      return { success: false, message: idError };
+    }
+
+    const id = (item.id as string).trim();
+
+    if (!/^[a-zA-Z0-9_-]+$/.test(id)) {
+      return {
+        success: false,
+        message: `${field}.id contains invalid characters.`,
+      };
+    }
+
+    if (ids.has(id)) {
+      return {
+        success: false,
+        message: "Contact widget item IDs must be unique.",
+      };
+    }
+
+    ids.add(id);
+
+    const allowedTypes: ContactChannel[] = [
+      "whatsapp",
+      "phone",
+      "email",
+      "messenger",
+      "custom",
+    ];
+
+    if (
+      typeof item.type !== "string" ||
+      !allowedTypes.includes(item.type as ContactChannel)
+    ) {
+      return {
+        success: false,
+        message: `${field}.type is invalid.`,
+      };
+    }
+
+    const type = item.type as ContactChannel;
+
+    const labelError = validateNonEmptyString(
+      item.label,
+      `${field}.label`,
+      60,
+    );
+
+    if (labelError) {
+      return { success: false, message: labelError };
+    }
+
+    if (
+      typeof item.target !== "string" ||
+      item.target.length > 2048
+    ) {
+      return {
+        success: false,
+        message: `${field}.target must be a string of at most 2048 characters.`,
+      };
+    }
+
+    const target = item.target.trim();
+    const targetError = validateContactTarget(
+      type,
+      target,
+      `${field}.target`,
+    );
+
+    if (targetError) {
+      return { success: false, message: targetError };
+    }
+
+    if (typeof item.visible !== "boolean") {
+      return {
+        success: false,
+        message: `${field}.visible must be a boolean.`,
+      };
+    }
+
+    const orderError = validateInteger(
+      item.displayOrder,
+      0,
+      100,
+      `${field}.displayOrder`,
+    );
+
+    if (orderError) {
+      return { success: false, message: orderError };
+    }
+
+    items.push({
+      id,
+      type,
+      label: (item.label as string).trim(),
+      target,
+      visible: item.visible,
+      displayOrder: item.displayOrder as number,
+    });
+  }
+
+  return {
+    success: true,
+    data: {
+      enabled: input.enabled,
+      title: (input.title as string).trim(),
+      style: "expand",
+      scope: "all",
+      position: input.position,
+      items,
+    },
+  };
+}
 export function validateSiteSettingsInput(
   input: unknown,
 ): ValidationResult<SiteSettings> {
   if (
     !isRecord(input) ||
-    !hasOnlyAllowedFields(input, new Set(["homepageSlug", "navigation", "footer"]))
+   !hasOnlyAllowedFields(
+  input,
+  new Set([
+    "homepageSlug",
+    "navigation",
+    "footer",
+    "contactWidget",
+  ]),
+)
   ) {
     return {
       success: false,
-      message: "Site settings must contain only navigation and footer.",
+      message:
+  "Site settings contain unsupported fields.",
     };
   }
 
@@ -605,7 +889,7 @@ export function validateSiteSettingsInput(
 
   const navigation = input.navigation;
   const footer = input.footer;
-
+  const contactWidget = input.contactWidget;
   if (
     !isRecord(navigation) ||
     !hasOnlyAllowedFields(
@@ -622,16 +906,34 @@ export function validateSiteSettingsInput(
   if (
     !isRecord(footer) ||
     !hasOnlyAllowedFields(
-      footer,
-      new Set(["visible", "description", "copyrightText", "columns", "socialLinks"]),
-    )
+  footer,
+  new Set([
+    "visible",
+    "description",
+    "copyrightText",
+    "columns",
+    "socialLinks",
+    "contactWidget",
+  ]),
+)
   ) {
     return {
       success: false,
       message: "footer settings are invalid.",
     };
   }
+if (contactWidget !== undefined) {
+  const contactWidgetResult = validateContactWidget(contactWidget);
 
+  if (!contactWidgetResult.success || !contactWidgetResult.data) {
+    return {
+      success: false,
+      message:
+        contactWidgetResult.message ??
+        "Invalid contact widget settings.",
+    };
+  }
+}
   const brandError = validateNonEmptyString(
     navigation.brandName,
     "navigation.brandName",
@@ -733,6 +1035,21 @@ export function validateSiteSettingsInput(
         columns: columns.data,
         socialLinks: socialLinks.data,
       },
+      contactWidget: contactWidget === undefined
+  ? {
+      enabled: true,
+      title: "Contact us",
+      style: "expand",
+      scope: "all",
+      position: "bottom-right",
+      items: [],
+    }
+  : (
+      validateContactWidget(contactWidget) as {
+        success: true;
+        data: ContactWidgetSettings;
+      }
+    ).data,
     },
   };
 }

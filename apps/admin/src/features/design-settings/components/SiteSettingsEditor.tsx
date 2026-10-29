@@ -1,6 +1,8 @@
 "use client";
 
 import type {
+  ContactWidgetItem,
+  ContactWidgetSettings,
   FooterColumn,
   SiteLink,
   SiteSettings,
@@ -30,7 +32,35 @@ function updateLink(
 ): SiteLink[] {
   return links.map((link) => (link.id === id ? { ...link, ...patch } : link));
 }
+const CONTACT_CHANNELS: {
+  type: ContactWidgetItem["type"];
+  label: string;
+}[] = [
+  { type: "whatsapp", label: "WhatsApp" },
+  { type: "phone", label: "Call us" },
+  { type: "email", label: "Email" },
+  { type: "messenger", label: "Messenger" },
+  { type: "custom", label: "Contact" },
+];
 
+function updateContactItem(
+  items: ContactWidgetItem[],
+  id: string,
+  patch: Partial<ContactWidgetItem>,
+): ContactWidgetItem[] {
+  return items.map((item) => (item.id === id ? { ...item, ...patch } : item));
+}
+
+function createDefaultContactItems(): ContactWidgetItem[] {
+  return CONTACT_CHANNELS.map((channel, index) => ({
+    id: channel.type,
+    type: channel.type,
+    label: channel.label,
+    target: "",
+    visible: true,
+    displayOrder: index,
+  }));
+}
 function LinkEditor({
   title,
   links,
@@ -388,6 +418,35 @@ export default function SiteSettingsEditor({
   const footer = value.footer;
   const homepageSlug = value.homepageSlug || "hero";
 
+  const contactWidget: ContactWidgetSettings = {
+    enabled: value.contactWidget?.enabled ?? true,
+    title: value.contactWidget?.title ?? "Contact us",
+    style: value.contactWidget?.style ?? "expand",
+    scope: value.contactWidget?.scope ?? "all",
+    position: value.contactWidget?.position ?? "bottom-right",
+    items: value.contactWidget?.items?.length
+      ? value.contactWidget.items
+      : createDefaultContactItems(),
+  };
+
+  function updateContactWidget(patch: Partial<ContactWidgetSettings>) {
+    onChange({
+      ...value,
+      contactWidget: {
+        ...contactWidget,
+        ...patch,
+      },
+    });
+  }
+
+  function updateContactItemField(
+    id: string,
+    patch: Partial<ContactWidgetItem>,
+  ) {
+    updateContactWidget({
+      items: updateContactItem(contactWidget.items, id, patch),
+    });
+  }
   const {
     data: pagesResponse,
     isLoading: pagesLoading,
@@ -741,6 +800,166 @@ export default function SiteSettingsEditor({
           links={footer.socialLinks}
           onChange={(socialLinks) => updateFooter({ socialLinks })}
         />
+      </section>
+
+      <section className="grid gap-4 rounded-xl border border-border p-5">
+        <div>
+          <h2 className="text-lg font-semibold">Floating Contact Widget</h2>
+          <p className="mt-1 text-sm text-muted">
+            Configure the floating contact button shown on public pages.
+          </p>
+        </div>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={contactWidget.enabled}
+            onChange={(event) =>
+              updateContactWidget({ enabled: event.target.checked })
+            }
+          />
+          Enable floating contact widget
+        </label>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="grid gap-2 text-sm">
+            <span>Widget title</span>
+            <input
+              value={contactWidget.title}
+              onChange={(event) =>
+                updateContactWidget({ title: event.target.value })
+              }
+              maxLength={80}
+              className="rounded-lg border border-border bg-background px-3 py-2"
+            />
+          </label>
+
+          <label className="grid gap-2 text-sm">
+            <span>Floating button position</span>
+            <select
+              value={contactWidget.position}
+              onChange={(event) =>
+                updateContactWidget({
+                  position: event.target
+                    .value as ContactWidgetSettings["position"],
+                })
+              }
+              className="rounded-lg border border-border bg-background px-3 py-2"
+            >
+              <option value="bottom-right">Bottom right</option>
+              <option value="bottom-left">Bottom left</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="grid gap-4">
+          <h3 className="font-medium">Contact channels</h3>
+
+          {contactWidget.items
+            .slice()
+            .sort((a, b) => a.displayOrder - b.displayOrder)
+            .map((item) => (
+              <div
+                key={item.id}
+                className="grid gap-3 rounded-lg border border-border p-4"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-sm">
+                    <span>Channel</span>
+                    <input
+                      value={item.type}
+                      readOnly
+                      className="rounded-lg border border-border bg-background px-3 py-2"
+                    />
+                  </label>
+
+                  <label className="grid gap-1 text-sm">
+                    <span>Display label</span>
+                    <input
+                      value={item.label}
+                      onChange={(event) =>
+                        updateContactItemField(item.id, {
+                          label: event.target.value,
+                        })
+                      }
+                      maxLength={80}
+                      className="rounded-lg border border-border bg-background px-3 py-2"
+                    />
+                  </label>
+                </div>
+
+                <label className="grid gap-1 text-sm">
+                  <span>
+                    {item.type === "whatsapp"
+                      ? "WhatsApp phone number or URL"
+                      : item.type === "phone"
+                        ? "Phone number"
+                        : item.type === "email"
+                          ? "Email address"
+                          : "Contact URL"}
+                  </span>
+                  <input
+                    value={item.target}
+                    onChange={(event) =>
+                      updateContactItemField(item.id, {
+                        target: event.target.value,
+                      })
+                    }
+                    maxLength={2048}
+                    placeholder={
+                      item.type === "whatsapp"
+                        ? "8801XXXXXXXXX"
+                        : item.type === "phone"
+                          ? "+8801XXXXXXXXX"
+                          : item.type === "email"
+                            ? "hello@example.com"
+                            : "https://example.com/contact"
+                    }
+                    className="rounded-lg border border-border bg-background px-3 py-2"
+                  />
+                </label>
+
+                <div className="flex flex-wrap items-center gap-4 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={item.visible}
+                      onChange={(event) =>
+                        updateContactItemField(item.id, {
+                          visible: event.target.checked,
+                        })
+                      }
+                    />
+                    Visible
+                  </label>
+
+                  <label className="flex items-center gap-2">
+                    <span>Display order</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={item.displayOrder}
+                      onChange={(event) =>
+                        updateContactItemField(item.id, {
+                          displayOrder: Math.max(
+                            0,
+                            Math.min(1000, Number(event.target.value) || 0),
+                          ),
+                        })
+                      }
+                      className="w-24 rounded-lg border border-border bg-background px-2 py-1"
+                    />
+                  </label>
+                </div>
+              </div>
+            ))}
+        </div>
+
+        <p className="text-xs text-muted">
+          Changes are applied to the current settings draft. Publish the design
+          settings to make them visible on the customer website.
+        </p>
       </section>
     </div>
   );

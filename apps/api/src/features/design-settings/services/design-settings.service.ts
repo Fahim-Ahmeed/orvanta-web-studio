@@ -40,18 +40,71 @@ const DEFAULT_SETTINGS: DesignTokens = {
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   homepageSlug: "hero",
+
   navigation: {
     brandName: "Orvanta",
     logoUrl: "",
     visible: true,
     items: [],
   },
+
   footer: {
     visible: true,
     description: "",
     copyrightText: "© {year} Orvanta. All rights reserved.",
     columns: [],
     socialLinks: [],
+  },
+
+  contactWidget: {
+    enabled: true,
+    title: "Contact us",
+    style: "expand",
+    scope: "all",
+    position: "bottom-right",
+
+    items: [
+      {
+        id: "whatsapp",
+        type: "whatsapp",
+        label: "WhatsApp",
+        target: "",
+        visible: true,
+        displayOrder: 0,
+      },
+      {
+        id: "phone",
+        type: "phone",
+        label: "Call us",
+        target: "",
+        visible: true,
+        displayOrder: 1,
+      },
+      {
+        id: "email",
+        type: "email",
+        label: "Email",
+        target: "",
+        visible: true,
+        displayOrder: 2,
+      },
+      {
+        id: "messenger",
+        type: "messenger",
+        label: "Messenger",
+        target: "",
+        visible: true,
+        displayOrder: 3,
+      },
+      {
+        id: "custom",
+        type: "custom",
+        label: "Contact",
+        target: "",
+        visible: true,
+        displayOrder: 4,
+      },
+    ],
   },
 };
 

@@ -149,7 +149,75 @@ const footerColumnSchema = new Schema(
   },
   { _id: false },
 );
+const contactWidgetItemSchema = new Schema(
+  {
+    id: { type: String, required: true, trim: true, maxlength: 100 },
+    type: {
+      type: String,
+      enum: ["whatsapp", "phone", "email", "messenger", "custom"],
+      required: true,
+    },
+    label: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 60,
+    },
+   target: {
+    type: String,
+    required: false,
+    trim: true,
+    maxlength: 2048,
+    default: "",
+  },
+    visible: { type: Boolean, required: true, default: true },
+    displayOrder: {
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+  },
+  { _id: false },
+);
 
+const contactWidgetSchema = new Schema(
+  {
+    enabled: { type: Boolean, required: true, default: true },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+      default: "Contact us",
+    },
+    style: {
+      type: String,
+      enum: ["expand"],
+      required: true,
+      default: "expand",
+    },
+    scope: {
+      type: String,
+      enum: ["all"],
+      required: true,
+      default: "all",
+    },
+    position: {
+      type: String,
+      enum: ["bottom-right", "bottom-left"],
+      required: true,
+      default: "bottom-right",
+    },
+    items: {
+      type: [contactWidgetItemSchema],
+      required: true,
+      default: [],
+    },
+  },
+  { _id: false },
+);
 const siteSettingsSchema = new Schema(
   {
       homepageSlug: {
@@ -171,6 +239,11 @@ const siteSettingsSchema = new Schema(
       logoUrl: { type: String, default: "", maxlength: 2048 },
       visible: { type: Boolean, required: true, default: true },
       items: { type: [siteLinkSchema], required: true, default: [] },
+    },
+    contactWidget: {
+      type: contactWidgetSchema,
+      required: true,
+      default: () => ({}),
     },
     footer: {
       visible: { type: Boolean, required: true, default: true },
@@ -299,6 +372,31 @@ export interface FooterColumn {
   visible: boolean;
 }
 
+export type ContactChannel =
+  | "whatsapp"
+  | "phone"
+  | "email"
+  | "messenger"
+  | "custom";
+
+export interface ContactWidgetItem {
+  id: string;
+  type: ContactChannel;
+  label: string;
+  target: string;
+  visible: boolean;
+  displayOrder: number;
+}
+
+export interface ContactWidgetSettings {
+  enabled: boolean;
+  title: string;
+  style: "expand";
+  scope: "all";
+  position: "bottom-right" | "bottom-left";
+  items: ContactWidgetItem[];
+}
+
 export interface SiteSettings {
   navigation: {
     brandName: string;
@@ -314,6 +412,7 @@ export interface SiteSettings {
     columns: FooterColumn[];
     socialLinks: SiteLink[];
   };
+  contactWidget: ContactWidgetSettings;
 }
 export interface PublishedDesignSnapshot {
   settings: DesignTokens;

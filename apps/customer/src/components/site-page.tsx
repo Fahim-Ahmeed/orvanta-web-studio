@@ -1,6 +1,6 @@
-import { notFound } from "next/navigation";
+﻿import { notFound } from "next/navigation";
 import Link from "next/link";
-
+import { FloatingContactWidget } from "@/components/floating-contact-widget";
 import { PublicApiError } from "@/lib/api";
 import { getPublishedContent } from "@/lib/content-data";
 import { getPublishedDesignSettings, getPublishedPage } from "@/lib/site-data";
@@ -61,6 +61,14 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
     copyrightText: "© {year} Orvanta. All rights reserved.",
     columns: [],
     socialLinks: [],
+  },
+  contactWidget: {
+    enabled: true,
+    title: "Contact us",
+    style: "expand",
+    scope: "all",
+    position: "bottom-right",
+    items: [],
   },
 };
 
@@ -231,7 +239,17 @@ export async function SitePage({ slug }: { slug: string }) {
   }
 
   const tokens = designSettings?.settings ?? null;
-  const siteSettings = designSettings?.siteSettings ?? DEFAULT_SITE_SETTINGS;
+  const siteSettings: SiteSettings = {
+    ...DEFAULT_SITE_SETTINGS,
+    ...(designSettings?.siteSettings ?? {}),
+    contactWidget: {
+      ...DEFAULT_SITE_SETTINGS.contactWidget,
+      ...(designSettings?.siteSettings?.contactWidget ?? {}),
+      items:
+        designSettings?.siteSettings?.contactWidget?.items ??
+        DEFAULT_SITE_SETTINGS.contactWidget.items,
+    },
+  };
   const homepageSlug = siteSettings.homepageSlug || "hero";
 
   const content = await getPublishedContent();
@@ -253,6 +271,7 @@ export async function SitePage({ slug }: { slug: string }) {
         currentSlug={page.slug}
         homepageSlug={homepageSlug}
       />
+      <FloatingContactWidget settings={siteSettings.contactWidget} />
     </SiteTheme>
   );
 }
