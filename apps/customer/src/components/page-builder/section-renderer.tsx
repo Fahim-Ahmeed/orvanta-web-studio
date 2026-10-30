@@ -11,6 +11,7 @@ import { TestimonialsSection } from "@/components/page-builder/sections/testimon
 import { FAQSection } from "@/components/page-builder/sections/faq-section";
 import { StatisticsSection } from "@/components/page-builder/sections/statistics-section";
 import Link from "next/link";
+import HeroCodeVisual from "./hero-code-visual";
 import Image from "next/image";
 import { SectionReveal } from "@/components/page-builder/section-reveal";
 import { ContactForm } from "@/components/page-builder/sections/contact-form";
@@ -203,7 +204,7 @@ function SectionContent({
       const gradient = getText(settings, "backgroundStyle") === "gradient";
       const textCentered =
         centered || getText(settings, "textAlignment") === "center";
-      const hasSideMedia = Boolean(media && (split || visual));
+      const hasSideMedia = split || visual;
 
       const layoutClass = hasSideMedia
         ? "grid items-center gap-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12"
@@ -305,34 +306,9 @@ function SectionContent({
               </div>
             </div>
 
-            {hasSideMedia && media ? (
-              <div className="relative w-full lg:pl-2">
-                <div
-                  aria-hidden="true"
-                  className={`absolute -inset-3 rounded-[2rem] blur-2xl ${
-                    dark ? "bg-emerald-400/[0.08]" : "bg-black/[0.04]"
-                  }`}
-                />
-                <div
-                  className={`relative overflow-hidden rounded-2xl border p-1.5 shadow-2xl sm:rounded-3xl ${
-                    dark
-                      ? "border-white/10 bg-white/[0.04] shadow-black/30"
-                      : "border-[var(--site-border)] bg-[var(--site-background)] shadow-black/10"
-                  }`}
-                >
-                  <MediaImage
-                    media={media}
-                    className="aspect-[4/3] w-full rounded-xl sm:rounded-2xl"
-                    sizes="(max-width: 1024px) 100vw, 55vw"
-                    priority
-                  />
-                </div>
-                {dark ? (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -bottom-3 -right-3 -z-10 size-24 rounded-full border border-emerald-400/20"
-                  />
-                ) : null}
+            {hasSideMedia ? (
+              <div className="relative w-full min-w-0 lg:pl-2">
+                <HeroCodeVisual />
               </div>
             ) : null}
           </div>
