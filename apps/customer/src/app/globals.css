@@ -85,3 +85,29 @@ img {
     transition: none;
   }
 }
+/* Mobile touch feedback for the hero code visual */
+@media (hover: none) and (pointer: coarse) {
+  .hero-visual-touch-active > div > div:first-child {
+    transform: rotate(0deg);
+  }
+
+  .hero-visual-touch-active > div > div:last-child {
+    transform: rotate(0deg);
+  }
+
+  .site-touch-feedback {
+    border-color: var(--site-primary);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--site-primary) 20%, transparent);
+  }
+}
+@media (hover: none) and (pointer: coarse) {
+  .site-reveal .is-scroll-active {
+    border-color: var(--site-primary) !important;
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--site-primary) 18%, transparent),
+      0 8px 24px rgb(0 0 0 / 6%);
+    transition:
+      border-color 250ms ease,
+      box-shadow 250ms ease;
+  }
+}

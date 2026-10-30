@@ -38,29 +38,101 @@ export function SectionReveal({
     const element = elementRef.current;
     if (!element) return;
 
+    let revealObserver: IntersectionObserver | undefined;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
     if (
       safePreset === "none" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      reduceMotion ||
       !("IntersectionObserver" in window)
     ) {
       element.classList.add("is-visible");
-      return;
+    } else {
+      revealObserver = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            element.classList.add("is-visible");
+            revealObserver?.unobserve(element);
+          }
+        },
+        { threshold: 0.12 },
+      );
+
+      element.dataset.revealReady = "true";
+      revealObserver.observe(element);
     }
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          element.classList.add("is-visible");
-          observer.unobserve(element);
+    // On touch devices, highlight only the card nearest the viewport center.
+    // A scroll listener is used instead of percentage rootMargins because
+    // IntersectionObserver percentage margins are resolved against root width.
+    const touchQuery = window.matchMedia("(hover: none) and (pointer: coarse)");
+    let animationFrame = 0;
+
+    const updateActiveCard = () => {
+      if (!touchQuery.matches) return;
+
+      const viewportCenter = window.innerHeight / 2;
+      const activationDistance = window.innerHeight * 0.22;
+      const cards = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          ".site-reveal article, .site-reveal [data-scroll-highlight]",
+        ),
+      );
+
+      let closest: HTMLElement | null = null;
+      let closestDistance = Number.POSITIVE_INFINITY;
+
+      for (const card of cards) {
+        const rect = card.getBoundingClientRect();
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight) continue;
+
+        const distance = Math.abs(rect.top + rect.height / 2 - viewportCenter);
+        if (distance < closestDistance) {
+          closest = card;
+          closestDistance = distance;
         }
-      },
-      { threshold: 0.12 },
-    );
+      }
 
-    element.dataset.revealReady = "true";
-    observer.observe(element);
+      document
+        .querySelectorAll<HTMLElement>(".is-scroll-active")
+        .forEach((card) => card.classList.remove("is-scroll-active"));
 
-    return () => observer.disconnect();
+      if (closest && closestDistance <= activationDistance) {
+        closest.classList.add("is-scroll-active");
+      }
+    };
+
+    const scheduleActiveCardUpdate = () => {
+      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      animationFrame = window.requestAnimationFrame(updateActiveCard);
+    };
+
+    const setupCardHighlight = () => {
+      if (!touchQuery.matches) {
+        document
+          .querySelectorAll<HTMLElement>(".is-scroll-active")
+          .forEach((card) => card.classList.remove("is-scroll-active"));
+        return;
+      }
+      scheduleActiveCardUpdate();
+    };
+
+    window.addEventListener("scroll", scheduleActiveCardUpdate, {
+      passive: true,
+    });
+    window.addEventListener("resize", scheduleActiveCardUpdate);
+    touchQuery.addEventListener("change", setupCardHighlight);
+    setupCardHighlight();
+
+    return () => {
+      revealObserver?.disconnect();
+      if (animationFrame) window.cancelAnimationFrame(animationFrame);
+      window.removeEventListener("scroll", scheduleActiveCardUpdate);
+      window.removeEventListener("resize", scheduleActiveCardUpdate);
+      touchQuery.removeEventListener("change", setupCardHighlight);
+    };
   }, [safePreset]);
 
   return (

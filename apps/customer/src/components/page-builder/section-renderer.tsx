@@ -154,7 +154,7 @@ function ContentCards({
         return (
           <article
             key={readText(item, ["_id", "id", "slug"]) || `${title}-${index}`}
-            className="min-w-0 overflow-hidden rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-6"
+            className="min-w-0 overflow-hidden rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-6 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--site-primary)]/50 hover:shadow-lg motion-reduce:transform-none motion-reduce:transition-none"
           >
             {showProjectImages && thumbnailUrl ? (
               <div className="relative mb-4 aspect-video overflow-hidden rounded-xl">
@@ -369,6 +369,7 @@ function SectionContent({
               {items.map((item, index) => (
                 <li
                   key={`${item.title}-${index}`}
+                  data-scroll-highlight
                   className="group inline-flex min-w-0 max-w-full items-center gap-3 rounded-full border border-[var(--site-border)] bg-[var(--site-surface)] px-4 py-3 text-sm font-medium text-[var(--site-foreground)] transition-colors duration-200 hover:border-[var(--site-primary)]/50 hover:bg-[var(--site-primary)]/5 motion-reduce:transition-none"
                 >
                   <span

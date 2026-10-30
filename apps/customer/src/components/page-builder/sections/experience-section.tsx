@@ -72,7 +72,7 @@ function ExperienceItem({
     <article
       className={`relative min-w-0 ${
         variant === "cards"
-          ? "rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-6"
+          ? "rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] p-6 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[var(--site-primary)]/50 hover:shadow-lg motion-reduce:transform-none motion-reduce:transition-none"
           : "border-l-2 border-[var(--site-border)] pb-9 pl-7 last:pb-0"
       }`}
     >

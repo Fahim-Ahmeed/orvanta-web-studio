@@ -2,6 +2,26 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Building2,
+  FolderKanban,
+  BriefcaseBusiness,
+  Wrench,
+  Handshake,
+  ChartNoAxesCombined,
+  UserRoundSearch,
+  Images,
+  MessageSquareQuote,
+  Workflow,
+  Code2,
+  FileText,
+  Palette,
+  BookOpen,
+  CircleHelp,
+  Search,
+  type LucideIcon,
+} from "lucide-react";
 
 import { adminNavigation } from "./admin-navigation";
 
@@ -9,6 +29,26 @@ interface AdminSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
+
+const navigationIcons: Record<string, LucideIcon> = {
+  Dashboard: LayoutDashboard,
+  "About & Company Profile": Building2,
+  Projects: FolderKanban,
+  Experience: BriefcaseBusiness,
+  Services: Wrench,
+  "Clients & Partners": Handshake,
+  "Company Statistics": ChartNoAxesCombined,
+  Leads: UserRoundSearch,
+  Media: Images,
+  Testimonials: MessageSquareQuote,
+  "Work Process": Workflow,
+  Skills: Code2,
+  Pages: FileText,
+  "Design System": Palette,
+  Blog: BookOpen,
+  FAQs: CircleHelp,
+  SEO: Search,
+};
 
 export default function AdminSidebar({
   mobileOpen,
@@ -59,6 +99,8 @@ export default function AdminSidebar({
                     pathname === item.href ||
                     pathname.startsWith(`${item.href}/`);
 
+                  const Icon = navigationIcons[item.label] ?? FileText;
+
                   return (
                     <li key={item.href}>
                       <Link
@@ -66,13 +108,22 @@ export default function AdminSidebar({
                         onClick={onCloseMobile}
                         aria-current={isActive ? "page" : undefined}
                         title={item.description}
-                        className={`flex items-center rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                           isActive
                             ? "bg-indigo-50 text-indigo-700"
                             : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
                         }`}
                       >
-                        {item.label}
+                        <Icon
+                          size={18}
+                          strokeWidth={1.8}
+                          className={`shrink-0 ${
+                            isActive ? "text-indigo-600" : "text-slate-400"
+                          }`}
+                          aria-hidden="true"
+                        />
+
+                        <span>{item.label}</span>
                       </Link>
                     </li>
                   );

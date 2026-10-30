@@ -894,7 +894,7 @@ export function validateSiteSettingsInput(
     !isRecord(navigation) ||
     !hasOnlyAllowedFields(
       navigation,
-      new Set(["brandName", "logoUrl", "visible", "items"]),
+      new Set(["brandName", "tagline", "logoUrl", "visible", "items"]),
     )
   ) {
     return {
@@ -939,6 +939,15 @@ if (contactWidget !== undefined) {
     "navigation.brandName",
     100,
   );
+  const tagline =
+  navigation.tagline === undefined ? "Simplifying Technology" : navigation.tagline;
+
+if (typeof tagline !== "string" || tagline.trim().length > 120) {
+  return {
+    success: false,
+    message: "navigation.tagline must be a string of at most 120 characters.",
+  };
+}
   if (brandError) return { success: false, message: brandError };
 
   if (
@@ -1024,6 +1033,7 @@ if (contactWidget !== undefined) {
       homepageSlug,
       navigation: {
         brandName: (navigation.brandName as string).trim(),
+        tagline: tagline.trim(),
         logoUrl: (navigation.logoUrl as string).trim(),
         visible: navigation.visible,
         items: navigationLinks.data,

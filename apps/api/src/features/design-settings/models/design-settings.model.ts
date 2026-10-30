@@ -229,14 +229,20 @@ const siteSettingsSchema = new Schema(
       match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
     },
     navigation: {
-      brandName: {
-        type: String,
-        required: true,
-        trim: true,
-        maxlength: 100,
-        default: "Orvanta",
-      },
-      logoUrl: { type: String, default: "", maxlength: 2048 },
+    brandName: {
+    type: String,
+    required: true,
+    trim: true,
+    maxlength: 100,
+    default: "Orvanta",
+  },
+  tagline: {
+    type: String,
+    trim: true,
+    maxlength: 120,
+    default: "Simplifying Technology",
+  },
+  logoUrl: { type: String, default: "", maxlength: 2048 },
       visible: { type: Boolean, required: true, default: true },
       items: { type: [siteLinkSchema], required: true, default: [] },
     },
@@ -400,6 +406,7 @@ export interface ContactWidgetSettings {
 export interface SiteSettings {
   navigation: {
     brandName: string;
+    tagline?: string;
     logoUrl: string;
     visible: boolean;
     items: SiteLink[];

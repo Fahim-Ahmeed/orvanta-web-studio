@@ -59,7 +59,8 @@ function FAQItem({
       className={[
         "min-w-0 overflow-hidden rounded-2xl border",
         "border-[var(--site-border)] bg-[var(--site-surface)]",
-        "transition-colors duration-200",
+        "transition-[border-color,box-shadow] duration-200",
+        "hover:border-[var(--site-primary)]/45 hover:shadow-md",
         isOpen ? "border-[var(--site-primary)]/40" : "",
       ].join(" ")}
     >

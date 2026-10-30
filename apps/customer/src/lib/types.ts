@@ -114,6 +114,7 @@ export interface SiteSettings {
   homepageSlug: string;
   navigation: {
     brandName: string;
+    tagline?: string;
     logoUrl: string;
     visible: boolean;
     items: SiteLink[];

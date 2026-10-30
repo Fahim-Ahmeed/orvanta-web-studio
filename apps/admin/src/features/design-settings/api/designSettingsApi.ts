@@ -79,11 +79,12 @@ export interface ContactWidgetSettings {
 export interface SiteSettings {
   homepageSlug: string;
   navigation: {
-    brandName: string;
-    logoUrl: string;
-    visible: boolean;
-    items: SiteLink[];
-  };
+  brandName: string;
+  tagline?: string;
+  logoUrl: string;
+  visible: boolean;
+  items: SiteLink[];
+};
   footer: {
     visible: boolean;
     description: string;

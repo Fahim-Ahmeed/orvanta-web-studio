@@ -584,6 +584,21 @@ export default function SiteSettingsEditor({
           />
           Show navbar
         </label>
+        <label className="grid gap-2 text-sm">
+          <span>Brand tagline (optional)</span>
+          <input
+            value={navigation.tagline ?? ""}
+            onChange={(event) =>
+              updateNavigation({ tagline: event.target.value })
+            }
+            maxLength={120}
+            placeholder="Simplifying Technology"
+            className="rounded-lg border border-border bg-background px-3 py-2"
+          />
+          <span className="text-xs text-muted">
+            Leave blank to hide the tagline on the website.
+          </span>
+        </label>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2 text-sm">
