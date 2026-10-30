@@ -1,4 +1,3 @@
-
 export const SECTION_TYPES = [
   "hero",
   "highlights",
@@ -24,7 +23,7 @@ export const SECTION_VARIANTS = {
   about: ["split", "editorial"],
   services: ["grid", "featured", "list"],
   skills: ["grid", "compact"],
-  projects: ["grid", "featured", "masonry"],
+  projects: ["grid", "featured", "masonry", "carousel"],
   process: ["steps", "timeline"],
   experience: ["timeline", "cards"],
   testimonials: ["grid", "carousel"],

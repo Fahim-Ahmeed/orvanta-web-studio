@@ -1,4 +1,3 @@
-
 import type { PageSection } from "../api/pagesApi";
 
 export interface SectionOption {
@@ -168,7 +167,7 @@ export const SECTION_VARIANTS: Record<
   about: ["split", "editorial"],
   services: ["grid", "featured", "list"],
   skills: ["grid", "compact"],
-  projects: ["grid", "featured", "masonry"],
+  projects: ["grid", "featured", "masonry", "carousel"],
   process: ["steps", "timeline"],
   experience: ["timeline", "cards"],
   testimonials: ["grid", "carousel"],

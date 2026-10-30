@@ -1,3 +1,7 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { UIEvent } from "react";
 import type { ContentItem } from "@/lib/content-data";
 import Image from "next/image";
 
@@ -93,9 +97,11 @@ function ProjectImage({
 function ProjectCard({
   item,
   featured = false,
+  active = false,
 }: {
   item: ContentItem;
   featured?: boolean;
+  active?: boolean;
 }) {
   const title = readText(item, "title") || "Project";
   const description = readText(item, "description");
@@ -118,9 +124,11 @@ function ProjectCard({
 
   return (
     <article
-      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--site-border)] bg-[var(--site-surface)] transition-all duration-300 hover:-translate-y-1 hover:border-[var(--site-primary)]/40 hover:shadow-xl hover:shadow-black/5 motion-reduce:transform-none motion-reduce:transition-none ${
-        featured && thumbnailUrl ? "md:grid md:grid-cols-2" : ""
-      }`}
+      className={`group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border bg-[var(--site-surface)] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/5 motion-reduce:transform-none motion-reduce:transition-none ${
+        active
+          ? "border-[var(--site-primary)] ring-2 ring-[var(--site-primary)]/25"
+          : "border-[var(--site-border)] hover:border-[var(--site-primary)]/40"
+      } ${featured && thumbnailUrl ? "md:grid md:grid-cols-2" : ""}`}
     >
       <div
         aria-hidden="true"
@@ -198,12 +206,135 @@ function ProjectCard({
   );
 }
 
+function ProjectCarousel({ items }: { items: ContentItem[] }) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  // Start at the middle project so both neighboring projects are visible.
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.max(0, Math.floor((items.length - 1) / 2)),
+  );
+
+  const goTo = useCallback(
+    (nextIndex: number) => {
+      const track = trackRef.current;
+      if (!track || items.length === 0) return;
+
+      const safeIndex = (nextIndex + items.length) % items.length;
+      const target = track.children.item(safeIndex) as HTMLElement | null;
+      if (!target) return;
+
+      setActiveIndex(safeIndex);
+      const left = target.offsetLeft - (track.clientWidth - target.clientWidth) / 2;
+      track.scrollTo({
+        left,
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    },
+    [items.length],
+  );
+
+  // Center the initially selected project after the carousel has mounted.
+  useEffect(() => {
+    goTo(Math.floor((items.length - 1) / 2));
+  }, [goTo, items.length]);
+
+  function handleScroll(event: UIEvent<HTMLDivElement>) {
+    const track = event.currentTarget;
+    const trackCenter = track.getBoundingClientRect().left + track.clientWidth / 2;
+    let closestIndex = 0;
+    let closestDistance = Number.POSITIVE_INFINITY;
+
+    Array.from(track.children).forEach((child, index) => {
+      const element = child as HTMLElement;
+      const center = element.getBoundingClientRect().left + element.clientWidth / 2;
+      const distance = Math.abs(trackCenter - center);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestIndex = index;
+      }
+    });
+
+    setActiveIndex((current) => current === closestIndex ? current : closestIndex);
+  }
+
+  return (
+    <div className="relative">
+      <div
+        ref={trackRef}
+        onScroll={handleScroll}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight") {
+            event.preventDefault();
+            goTo(activeIndex + 1);
+          } else if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            goTo(activeIndex - 1);
+          }
+        }}
+        tabIndex={0}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Projects"
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain px-[8%] pb-5 pt-2 outline-none scrollbar-none focus-visible:ring-2 focus-visible:ring-[var(--site-primary)] focus-visible:ring-offset-4 motion-reduce:scroll-auto sm:gap-5 sm:px-[12%] lg:px-[15%]"
+        style={{ scrollbarWidth: "none" }}
+      >
+        {items.map((item, index) => {
+          const active = index === activeIndex;
+          return (
+            <div
+              key={getProjectKey(item, index)}
+              className={`w-[84%] shrink-0 snap-center transition-[opacity,transform] duration-500 ease-out motion-reduce:transition-none sm:w-[76%] lg:w-[70%] ${
+                active ? "scale-100 opacity-100" : "scale-[0.96] opacity-75"
+              }`}
+              aria-label={`Project ${index + 1} of ${items.length}`}
+              aria-current={active ? "true" : undefined}
+            >
+              <ProjectCard item={item} active={active} />
+            </div>
+          );
+        })}
+      </div>
+
+      {items.length > 1 ? (
+        <div className="mt-3 flex items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={() => goTo(activeIndex - 1)}
+            aria-label="Previous project"
+            className="inline-flex size-11 items-center justify-center rounded-full border border-[var(--site-border)] bg-[var(--site-surface)] text-[var(--site-foreground)] transition-colors hover:border-[var(--site-primary)] hover:text-[var(--site-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--site-primary)]"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => goTo(activeIndex + 1)}
+            aria-label="Next project"
+            className="inline-flex size-11 items-center justify-center rounded-full border border-[var(--site-border)] bg-[var(--site-surface)] text-[var(--site-foreground)] transition-colors hover:border-[var(--site-primary)] hover:text-[var(--site-primary)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--site-primary)]"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-5">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ProjectsSection({
   items,
   variant,
   columns = 3,
 }: ProjectsSectionProps) {
   if (items.length === 0) return null;
+
+  if (variant === "carousel") {
+    return <ProjectCarousel items={items} />;
+  }
 
   if (variant === "featured") {
     const [featuredItem, ...remainingItems] = items;
