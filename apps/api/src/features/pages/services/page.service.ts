@@ -1,12 +1,15 @@
 
 import mongoose from "mongoose";
+
 import { Media } from "../../media/models/media.model";
 import Page, {
   type PageSectionDocument,
 } from "../models/page.model";
+
 import {
   validatePage,
   type ValidatedPage,
+  type ValidatedPageSEO,
   type PageValidationOptions,
 } from "../validators/page.validator";
 
@@ -25,6 +28,16 @@ interface PageListOptions {
   limit?: number;
   status?: "draft" | "published";
 }
+
+const DEFAULT_SEO: ValidatedPageSEO = {
+  metaTitle: "",
+  metaDescription: "",
+  canonicalUrl: "",
+  ogTitle: "",
+  ogDescription: "",
+  ogImage: "",
+  noIndex: false,
+};
 
 function validateOrThrow(
   input: unknown,
@@ -68,6 +81,7 @@ function normalizeDatabaseError(error: unknown): never {
 export class PageService {
   async list(options: PageListOptions = {}) {
     const page = Math.max(1, Math.floor(options.page ?? 1));
+
     const limit = Math.min(
       100,
       Math.max(1, Math.floor(options.limit ?? 10)),
@@ -84,6 +98,7 @@ export class PageService {
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
+
       Page.countDocuments(filter),
     ]);
 
@@ -121,6 +136,7 @@ export class PageService {
         slug: validated.slug,
         status: "draft",
         draftSections: validated.sections,
+        draftSEO: validated.seo,
         publishedSnapshot: null,
         publishedAt: null,
       });
@@ -144,6 +160,7 @@ export class PageService {
             title: validated.title,
             slug: validated.slug,
             draftSections: validated.sections,
+            draftSEO: validated.seo,
           },
         },
         {
@@ -166,80 +183,72 @@ export class PageService {
     }
   }
 
-  
-async publish(id: string) {
-  if (!mongoose.isValidObjectId(id)) {
-    throw new PageServiceError("Invalid page ID.", 400);
-  }
+  async publish(id: string) {
+    if (!mongoose.isValidObjectId(id)) {
+      throw new PageServiceError("Invalid page ID.", 400);
+    }
 
-  const page = await Page.findById(id);
+    const page = await Page.findById(id);
 
-  if (!page) {
-    throw new PageServiceError("Page not found.", 404);
-  }
+    if (!page) {
+      throw new PageServiceError("Page not found.", 404);
+    }
 
-  const draftSections = page.draftSections.map(
-  (section: {
-    toObject: (options?: {
-      depopulate?: boolean;
-      versionKey?: boolean;
-    }) => {
-      id: string;
-      type: string;
-      enabled: boolean;
-      displayOrder: number;
-      variant: string;
-      animationPreset: string;
-      settings: Record<string, unknown>;
-    };
-  }) =>{
-    const plainSection = section.toObject({
-      depopulate: true,
-      versionKey: false,
-    });
 
-    return {
-      id: plainSection.id,
-      type: plainSection.type,
-      enabled: plainSection.enabled,
-      displayOrder: plainSection.displayOrder,
-      variant: plainSection.variant,
-      animationPreset: plainSection.animationPreset,
-      settings: plainSection.settings,
-    };
-  });
 
-  const validated = validateOrThrow(
-    {
-      title: page.title,
-      slug: page.slug,
-      status: "published",
-      sections: draftSections,
+const draftSections: PageSectionDocument[] =
+  page.draftSections.map(
+    (section: PageSectionDocument): PageSectionDocument => {
+      return {
+        id: section.id,
+        type: section.type,
+        enabled: section.enabled,
+        displayOrder: section.displayOrder,
+        variant: section.variant,
+        animationPreset: section.animationPreset,
+        settings: section.settings as Record<string, unknown>,
+      };
     },
-    { mode: "publish" },
   );
 
-  const nextVersion = (page.publishedSnapshot?.version ?? 0) + 1;
-  const publishedAt = new Date();
 
-  page.status = "published";
-  page.publishedSnapshot = {
-    title: validated.title,
-    slug: validated.slug,
-    sections: validated.sections,
-    version: nextVersion,
-    publishedAt,
-  };
-  page.publishedAt = publishedAt;
 
-  try {
-    await page.save();
-    return page;
-  } catch (error) {
-    normalizeDatabaseError(error);
+    const validated = validateOrThrow(
+      {
+        title: page.title,
+        slug: page.slug,
+        status: "published",
+        sections: draftSections,
+        seo: page.draftSEO ?? DEFAULT_SEO,
+      },
+      { mode: "publish" },
+    );
+
+    const nextVersion =
+      (page.publishedSnapshot?.version ?? 0) + 1;
+
+    const publishedAt = new Date();
+
+    page.status = "published";
+
+    page.publishedSnapshot = {
+      title: validated.title,
+      slug: validated.slug,
+      sections: validated.sections,
+      seo: validated.seo,
+      version: nextVersion,
+      publishedAt,
+    };
+
+    page.publishedAt = publishedAt;
+
+    try {
+      await page.save();
+      return page;
+    } catch (error) {
+      normalizeDatabaseError(error);
+    }
   }
-}
-
 
   async unpublish(id: string) {
     if (!mongoose.isValidObjectId(id)) {
@@ -249,9 +258,14 @@ async publish(id: string) {
     const page = await Page.findByIdAndUpdate(
       id,
       {
-        $set: { status: "draft" },
+        $set: {
+          status: "draft",
+        },
       },
-      { new: true, runValidators: true },
+      {
+        new: true,
+        runValidators: true,
+      },
     );
 
     if (!page) {
@@ -261,7 +275,7 @@ async publish(id: string) {
     return page;
   }
 
-   async getPublishedBySlug(slug: string) {
+  async getPublishedBySlug(slug: string) {
     const normalizedSlug = slug.trim().toLowerCase();
 
     const page = await Page.findOne({
@@ -273,12 +287,15 @@ async publish(id: string) {
       .lean();
 
     if (!page?.publishedSnapshot) {
-      throw new PageServiceError("Published page not found.", 404);
+      throw new PageServiceError(
+        "Published page not found.",
+        404,
+      );
     }
 
-   const sections = (
-  page.publishedSnapshot.sections ?? []
-) as PageSectionDocument[];
+    const sections = (
+      page.publishedSnapshot.sections ?? []
+    ) as PageSectionDocument[];
 
     // Collect valid media IDs from published section settings.
     const mediaIds = [
@@ -336,6 +353,7 @@ async publish(id: string) {
       title: page.publishedSnapshot.title,
       slug: page.publishedSnapshot.slug,
       sections: resolvedSections,
+      seo: page.publishedSnapshot.seo ?? DEFAULT_SEO,
       version: page.publishedSnapshot.version,
       publishedAt: page.publishedSnapshot.publishedAt,
     };

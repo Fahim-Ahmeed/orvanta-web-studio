@@ -9,11 +9,22 @@ export const PAGE_STATUSES = ["draft", "published"] as const;
 
 export type PageStatus = (typeof PAGE_STATUSES)[number];
 
+export interface ValidatedPageSEO {
+  metaTitle: string;
+  metaDescription: string;
+  canonicalUrl: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  noIndex: boolean;
+}
+
 export interface ValidatedPage {
   title: string;
   slug: string;
   status: PageStatus;
   sections: ValidatedPageSection[];
+  seo: ValidatedPageSEO;
 }
 
 export interface PageValidationOptions {
@@ -25,9 +36,30 @@ const ALLOWED_PAGE_FIELDS = new Set([
   "slug",
   "status",
   "sections",
+  "seo",
+]);
+
+const ALLOWED_SEO_FIELDS = new Set([
+  "metaTitle",
+  "metaDescription",
+  "canonicalUrl",
+  "ogTitle",
+  "ogDescription",
+  "ogImage",
+  "noIndex",
 ]);
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+const DEFAULT_SEO: ValidatedPageSEO = {
+  metaTitle: "",
+  metaDescription: "",
+  canonicalUrl: "",
+  ogTitle: "",
+  ogDescription: "",
+  ogImage: "",
+  noIndex: false,
+};
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return (
@@ -80,6 +112,170 @@ function validateSlug(value: unknown): string | null {
   return null;
 }
 
+function validateSEOText(
+  value: unknown,
+  fieldName: string,
+  maxLength: number,
+): string | null {
+  if (typeof value !== "string") {
+    return `${fieldName} must be a string.`;
+  }
+
+  if (value.trim().length > maxLength) {
+    return `${fieldName} must not exceed ${maxLength} characters.`;
+  }
+
+  return null;
+}
+
+function validateOptionalHttpUrl(
+  value: string,
+  fieldName: string,
+): string | null {
+  if (value.length === 0) {
+    return null;
+  }
+
+  try {
+    const url = new URL(value);
+
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return `${fieldName} must use HTTP or HTTPS.`;
+    }
+
+    return null;
+  } catch {
+    return `${fieldName} must be a valid URL.`;
+  }
+}
+
+function validateSEO(input: unknown): ValidationResult<ValidatedPageSEO> {
+  if (input === undefined || input === null) {
+    return {
+      success: true,
+      data: { ...DEFAULT_SEO },
+    };
+  }
+
+  if (!isObject(input)) {
+    return {
+      success: false,
+      message: "Page SEO data must be an object.",
+    };
+  }
+
+  const unknownFields = Object.keys(input).filter(
+    (field) => !ALLOWED_SEO_FIELDS.has(field),
+  );
+
+  if (unknownFields.length > 0) {
+    return {
+      success: false,
+      message: `Unsupported SEO fields: ${unknownFields.join(", ")}.`,
+    };
+  }
+
+  const seo: ValidatedPageSEO = {
+    ...DEFAULT_SEO,
+  };
+
+  const textFields = [
+    {
+      key: "metaTitle",
+      label: "SEO meta title",
+      maxLength: 70,
+    },
+    {
+      key: "metaDescription",
+      label: "SEO meta description",
+      maxLength: 170,
+    },
+    {
+      key: "canonicalUrl",
+      label: "Canonical URL",
+      maxLength: 500,
+    },
+    {
+      key: "ogTitle",
+      label: "Open Graph title",
+      maxLength: 70,
+    },
+    {
+      key: "ogDescription",
+      label: "Open Graph description",
+      maxLength: 200,
+    },
+    {
+      key: "ogImage",
+      label: "Open Graph image",
+      maxLength: 1000,
+    },
+  ] as const;
+
+  for (const field of textFields) {
+    const value = input[field.key];
+
+    if (value === undefined) {
+      continue;
+    }
+
+    const error = validateSEOText(
+      value,
+      field.label,
+      field.maxLength,
+    );
+
+    if (error) {
+      return {
+        success: false,
+        message: error,
+      };
+    }
+
+    seo[field.key] = (value as string).trim();
+  }
+
+  if (typeof input.noIndex !== "undefined") {
+    if (typeof input.noIndex !== "boolean") {
+      return {
+        success: false,
+        message: "SEO noIndex must be a boolean.",
+      };
+    }
+
+    seo.noIndex = input.noIndex;
+  }
+
+  const canonicalUrlError = validateOptionalHttpUrl(
+    seo.canonicalUrl,
+    "Canonical URL",
+  );
+
+  if (canonicalUrlError) {
+    return {
+      success: false,
+      message: canonicalUrlError,
+    };
+  }
+
+  const ogImageError = validateOptionalHttpUrl(
+    seo.ogImage,
+    "Open Graph image",
+  );
+
+  if (ogImageError) {
+    return {
+      success: false,
+      message: ogImageError,
+    };
+  }
+
+  return {
+    success: true,
+    data: seo,
+  };
+}
+
 export function validatePage(
   input: unknown,
   options: PageValidationOptions = {},
@@ -130,6 +326,15 @@ export function validatePage(
     return {
       success: false,
       message: "Page sections must be an array.",
+    };
+  }
+
+  const seoResult = validateSEO(input.seo);
+
+  if (!seoResult.success || !seoResult.data) {
+    return {
+      success: false,
+      message: seoResult.message ?? "Page SEO validation failed.",
     };
   }
 
@@ -203,6 +408,7 @@ export function validatePage(
       slug: (input.slug as string).trim(),
       status: status as PageStatus,
       sections: orderedSections,
+      seo: seoResult.data,
     },
   };
 }

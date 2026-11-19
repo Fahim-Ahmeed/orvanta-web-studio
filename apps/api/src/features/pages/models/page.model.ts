@@ -7,6 +7,57 @@ import {
 } from "../validators/page.validator";
 import { SECTION_TYPES } from "../registry/section-registry";
 
+// SEO schema
+const pageSeoSchema = new Schema(
+  {
+    metaTitle: {
+      type: String,
+      trim: true,
+      maxlength: 70,
+      default: "",
+    },
+    metaDescription: {
+      type: String,
+      trim: true,
+      maxlength: 170,
+      default: "",
+    },
+    canonicalUrl: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    ogTitle: {
+      type: String,
+      trim: true,
+      maxlength: 70,
+      default: "",
+    },
+    ogDescription: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: "",
+    },
+    ogImage: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+    noIndex: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  {
+    _id: false,
+    id: false,
+  },
+);
+
+// Page section schema
 const pageSectionSchema = new Schema(
   {
     id: {
@@ -52,6 +103,7 @@ const pageSectionSchema = new Schema(
   },
 );
 
+// Published page snapshot schema
 const publishedSnapshotSchema = new Schema(
   {
     title: {
@@ -73,6 +125,10 @@ const publishedSnapshotSchema = new Schema(
       required: true,
       default: [],
     },
+    seo: {
+      type: pageSeoSchema,
+      default: () => ({}),
+    },
     version: {
       type: Number,
       required: true,
@@ -88,6 +144,8 @@ const publishedSnapshotSchema = new Schema(
     id: false,
   },
 );
+
+// Main page schema
 const pageSchema = new Schema(
   {
     title: {
@@ -115,6 +173,10 @@ const pageSchema = new Schema(
       required: true,
       default: [],
     },
+    draftSEO: {
+      type: pageSeoSchema,
+      default: () => ({}),
+    },
     publishedSnapshot: {
       type: publishedSnapshotSchema,
       default: null,
@@ -130,6 +192,7 @@ const pageSchema = new Schema(
   },
 );
 
+// Indexes
 pageSchema.index({ slug: 1 }, { unique: true });
 pageSchema.index({ status: 1, updatedAt: -1 });
 pageSchema.index(
@@ -141,6 +204,17 @@ pageSchema.index(
     },
   },
 );
+
+// TypeScript types
+export interface PageSEO {
+  metaTitle: string;
+  metaDescription: string;
+  canonicalUrl: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  noIndex: boolean;
+}
 
 export type PageSectionDocument = {
   id: string;
@@ -156,6 +230,7 @@ export type PublishedPageSnapshot = {
   title: string;
   slug: string;
   sections: PageSectionDocument[];
+  seo: PageSEO;
   version: number;
   publishedAt: Date;
 };
@@ -165,6 +240,7 @@ export type PageDocument = {
   slug: string;
   status: PageStatus;
   draftSections: PageSectionDocument[];
+  draftSEO: PageSEO;
   publishedSnapshot: PublishedPageSnapshot | null;
   publishedAt: Date | null;
   createdAt: Date;
