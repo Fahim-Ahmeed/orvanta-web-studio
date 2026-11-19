@@ -3,6 +3,27 @@ import { baseApi } from "@/lib/baseApi";
 
 export type PageStatus = "draft" | "published";
 
+// Page SEO configuration
+export interface PageSEO {
+  metaTitle: string;
+  metaDescription: string;
+  canonicalUrl: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  noIndex: boolean;
+}
+
+export const DEFAULT_PAGE_SEO: PageSEO = {
+  metaTitle: "",
+  metaDescription: "",
+  canonicalUrl: "",
+  ogTitle: "",
+  ogDescription: "",
+  ogImage: "",
+  noIndex: false,
+};
+
 export interface PageSection {
   id: string;
   type:
@@ -28,7 +49,10 @@ export interface PageSection {
 }
 
 export interface PublishedPageSnapshot {
+  title: string;
+  slug: string;
   sections: PageSection[];
+  seo: PageSEO;
   version: number;
   publishedAt: string;
 }
@@ -39,6 +63,7 @@ export interface Page {
   slug: string;
   status: PageStatus;
   draftSections: PageSection[];
+  draftSEO: PageSEO;
   publishedSnapshot: PublishedPageSnapshot | null;
   publishedAt: string | null;
   createdAt: string;
@@ -67,6 +92,7 @@ export interface PageInput {
   slug: string;
   status?: PageStatus;
   sections: PageSection[];
+  seo?: PageSEO;
 }
 
 export interface PageListParams {

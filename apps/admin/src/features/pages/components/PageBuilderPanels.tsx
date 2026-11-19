@@ -8,7 +8,7 @@ import { useGetMediaByIdQuery } from "@/features/media/api/mediaApi";
 import type { MediaItem } from "@/features/media/types/media.types";
 import MediaPicker from "@/features/media/components/shared/MediaPicker";
 import type { CSSProperties } from "react";
-import type { PageSection } from "../api/pagesApi";
+import type { PageSection, PageSEO } from "../api/pagesApi";
 import type { DesignTokens } from "@/features/design-settings/api/designSettingsApi";
 import {
   SECTION_OPTIONS,
@@ -19,18 +19,36 @@ import {
 interface SidebarProps {
   title: string;
   slug: string;
+  seo: PageSEO;
   onTitleChange: (value: string) => void;
   onSlugChange: (value: string) => void;
+  onSEOChange: (value: PageSEO) => void;
   onAddSection: (type: PageSection["type"]) => void;
 }
 
 export function PageBuilderSidebar({
   title,
   slug,
+  seo,
   onTitleChange,
   onSlugChange,
+  onSEOChange,
   onAddSection,
 }: SidebarProps) {
+  const [isOGPickerOpen, setIsOGPickerOpen] = useState(false);
+
+  function updateSEO<K extends keyof PageSEO>(key: K, value: PageSEO[K]) {
+    onSEOChange({
+      ...seo,
+      [key]: value,
+    });
+  }
+
+  function handleOGImageSelect(item: MediaItem) {
+    updateSEO("ogImage", item.secureUrl);
+    setIsOGPickerOpen(false);
+  }
+
   return (
     <aside className="space-y-4 rounded-xl border border-border p-4">
       <h2 className="font-semibold">Add section</h2>
@@ -75,6 +93,159 @@ export function PageBuilderSidebar({
             className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
           />
         </div>
+      </div>
+
+      <div className="space-y-4 border-t border-border pt-4">
+        <div>
+          <h2 className="font-semibold">SEO Settings</h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Configure how this page appears in search engines and social media.
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            Meta Title
+          </label>
+          <input
+            value={seo.metaTitle}
+            onChange={(event) => updateSEO("metaTitle", event.target.value)}
+            maxLength={70}
+            placeholder="Enter SEO title"
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+          />
+          <p className="mt-1 text-right text-xs text-muted-foreground">
+            {seo.metaTitle.length}/70
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            Meta Description
+          </label>
+          <textarea
+            value={seo.metaDescription}
+            onChange={(event) =>
+              updateSEO("metaDescription", event.target.value)
+            }
+            maxLength={170}
+            rows={4}
+            placeholder="Describe this page for search engines"
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+          />
+          <p className="mt-1 text-right text-xs text-muted-foreground">
+            {seo.metaDescription.length}/170
+          </p>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            Canonical URL
+          </label>
+          <input
+            type="url"
+            value={seo.canonicalUrl}
+            onChange={(event) => updateSEO("canonicalUrl", event.target.value)}
+            placeholder="https://www.orvantabd.com/page"
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            Open Graph Title
+          </label>
+          <input
+            value={seo.ogTitle}
+            onChange={(event) => updateSEO("ogTitle", event.target.value)}
+            maxLength={70}
+            placeholder="Social sharing title"
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs text-muted-foreground">
+            Open Graph Description
+          </label>
+          <textarea
+            value={seo.ogDescription}
+            onChange={(event) => updateSEO("ogDescription", event.target.value)}
+            maxLength={200}
+            rows={3}
+            placeholder="Social sharing description"
+            className="w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <h3 className="text-sm font-medium">Open Graph Image</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Select a social sharing image from the Media Library.
+            </p>
+          </div>
+
+          {seo.ogImage ? (
+            <div className="space-y-2">
+              <img
+                src={seo.ogImage}
+                alt="Open Graph preview"
+                className="max-h-48 w-full rounded-lg border border-border object-contain"
+              />
+              <p className="break-all text-xs text-muted-foreground">
+                Selected image
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No social sharing image selected.
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setIsOGPickerOpen(true)}
+              className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted"
+            >
+              {seo.ogImage ? "Change image" : "Select from Media Library"}
+            </button>
+
+            {seo.ogImage && (
+              <button
+                type="button"
+                onClick={() => updateSEO("ogImage", "")}
+                className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive hover:bg-destructive/5"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+
+          <MediaPicker
+            isOpen={isOGPickerOpen}
+            onClose={() => setIsOGPickerOpen(false)}
+            onSelect={handleOGImageSelect}
+            resourceType="image"
+            title="Select Open Graph Image"
+          />
+        </div>
+
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={seo.noIndex}
+            onChange={(event) => updateSEO("noIndex", event.target.checked)}
+            className="mt-1"
+          />
+          <span>
+            <span className="block font-medium">No Index</span>
+            <span className="text-xs text-muted-foreground">
+              Ask search engines not to index this page.
+            </span>
+          </span>
+        </label>
       </div>
     </aside>
   );
@@ -358,19 +529,24 @@ export function PageBuilderPreview({
                           }
                         >
                           {(section.settings.items as string[])
-                            .filter((item) => typeof item === "string" && item.trim())
+                            .filter(
+                              (item) => typeof item === "string" && item.trim(),
+                            )
                             .slice(0, 8)
                             .map((item, itemIndex) =>
                               section.variant === "inline" ? (
                                 <div
                                   key={`${item}-${itemIndex}`}
                                   className="flex min-w-0 items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium"
-                                  style={{ borderColor: colors?.border ?? "#E2E8F0" }}
+                                  style={{
+                                    borderColor: colors?.border ?? "#E2E8F0",
+                                  }}
                                 >
                                   <span
                                     className="flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
                                     style={{
-                                      backgroundColor: colors?.surface ?? "#F1F5F9",
+                                      backgroundColor:
+                                        colors?.surface ?? "#F1F5F9",
                                       color: colors?.primary ?? "#2563EB",
                                     }}
                                   >
@@ -384,22 +560,29 @@ export function PageBuilderPreview({
                                   className="min-w-0 rounded-xl border p-4"
                                   style={{
                                     borderColor: colors?.border ?? "#E2E8F0",
-                                    backgroundColor: colors?.surface ?? "#F8FAFC",
+                                    backgroundColor:
+                                      colors?.surface ?? "#F8FAFC",
                                   }}
                                 >
                                   <span
                                     className="mb-3 flex size-8 items-center justify-center rounded-lg text-xs font-bold"
                                     style={{
-                                      backgroundColor: colors?.background ?? "#FFFFFF",
+                                      backgroundColor:
+                                        colors?.background ?? "#FFFFFF",
                                       color: colors?.primary ?? "#2563EB",
                                     }}
                                   >
                                     {String(itemIndex + 1).padStart(2, "0")}
                                   </span>
-                                  <p className="break-words text-sm font-semibold">{item}</p>
+                                  <p className="break-words text-sm font-semibold">
+                                    {item}
+                                  </p>
                                   <div
                                     className="mt-3 h-1 w-12 rounded-full"
-                                    style={{ backgroundColor: colors?.primary ?? "#2563EB" }}
+                                    style={{
+                                      backgroundColor:
+                                        colors?.primary ?? "#2563EB",
+                                    }}
                                   />
                                 </article>
                               ),
@@ -418,15 +601,32 @@ export function PageBuilderPreview({
                         <div className="min-w-0">
                           <div
                             className="h-2 w-20 rounded-full"
-                            style={{ backgroundColor: colors?.primary ?? "#2563EB" }}
+                            style={{
+                              backgroundColor: colors?.primary ?? "#2563EB",
+                            }}
                           />
                           <div className="mt-4 space-y-2">
-                            <div className="h-2 w-full max-w-md rounded-full opacity-20"
-                              style={{ backgroundColor: colors?.foreground ?? "#0F172A" }} />
-                            <div className="h-2 w-5/6 rounded-full opacity-20"
-                              style={{ backgroundColor: colors?.foreground ?? "#0F172A" }} />
-                            <div className="h-2 w-2/3 rounded-full opacity-20"
-                              style={{ backgroundColor: colors?.foreground ?? "#0F172A" }} />
+                            <div
+                              className="h-2 w-full max-w-md rounded-full opacity-20"
+                              style={{
+                                backgroundColor:
+                                  colors?.foreground ?? "#0F172A",
+                              }}
+                            />
+                            <div
+                              className="h-2 w-5/6 rounded-full opacity-20"
+                              style={{
+                                backgroundColor:
+                                  colors?.foreground ?? "#0F172A",
+                              }}
+                            />
+                            <div
+                              className="h-2 w-2/3 rounded-full opacity-20"
+                              style={{
+                                backgroundColor:
+                                  colors?.foreground ?? "#0F172A",
+                              }}
+                            />
                           </div>
                         </div>
                         <div

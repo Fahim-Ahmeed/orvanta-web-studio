@@ -3,14 +3,18 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+
 import {
   useGetDesignSettingsQuery,
   type DesignTokens,
 } from "@/features/design-settings/api/designSettingsApi";
+
 import {
   useUpdatePageDraftMutation,
   type Page,
   type PageSection,
+  type PageSEO,
+  DEFAULT_PAGE_SEO,
 } from "../api/pagesApi";
 
 import {
@@ -18,6 +22,7 @@ import {
   PageBuilderSettings,
   PageBuilderSidebar,
 } from "./PageBuilderPanels";
+
 import { SECTION_OPTIONS } from "./page-builder.config";
 
 interface PageBuilderEditorProps {
@@ -33,6 +38,7 @@ function normalizeSectionIds(
       .map((section) => section.id)
       .filter((id): id is string => Boolean(id)),
   );
+
   const seen = new Set<string>();
 
   return input.map((section, index) => {
@@ -84,9 +90,16 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
 
   const [title, setTitle] = useState(() => page.title);
   const [slug, setSlug] = useState(() => page.slug);
+
+  const [seo, setSEO] = useState<PageSEO>(() => ({
+    ...DEFAULT_PAGE_SEO,
+    ...(page.draftSEO ?? {}),
+  }));
+
   const [sections, setSections] = useState<PageSection[]>(() =>
     normalizeSectionIds(page.draftSections ?? [], idPrefix),
   );
+
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const [updatePageDraft, { isLoading: isSaving }] =
@@ -126,6 +139,7 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
       ...current,
       { ...newSection, displayOrder: current.length },
     ]);
+
     setSelectedId(sectionId);
   }
 
@@ -155,6 +169,7 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
       const sourceIndex = current.findIndex(
         (section) => section.id === sourceId,
       );
+
       const targetIndex = current.findIndex(
         (section) => section.id === targetId,
       );
@@ -163,6 +178,7 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
 
       const reordered = [...current];
       const [moved] = reordered.splice(sourceIndex, 1);
+
       reordered.splice(targetIndex, 0, moved);
 
       return reordered.map((section, index) => ({
@@ -204,14 +220,18 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
             ...section,
             displayOrder: index,
           })),
+          seo,
         },
       }).unwrap();
+
       setSections(uniqueSections);
-      toast.success("Draft saved successfully.");
+
+      toast.success("Page content and SEO settings saved successfully.");
+
       router.push("/dashboard/pages");
     } catch {
       toast.error(
-        "Could not save the draft. Check the title, slug and sections.",
+        "Could not save the draft. Check the page content and SEO settings.",
       );
     }
   }
@@ -229,8 +249,9 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
           </button>
 
           <h1 className="text-2xl font-semibold">Page Builder</h1>
+
           <p className="mt-1 text-sm text-muted-foreground">
-            Arrange sections and edit their content.
+            Arrange sections, edit content and configure SEO.
           </p>
         </div>
 
@@ -248,8 +269,10 @@ export default function PageBuilderEditor({ page }: PageBuilderEditorProps) {
         <PageBuilderSidebar
           title={title}
           slug={slug}
+          seo={seo}
           onTitleChange={setTitle}
           onSlugChange={setSlug}
+          onSEOChange={setSEO}
           onAddSection={addSection}
         />
 
