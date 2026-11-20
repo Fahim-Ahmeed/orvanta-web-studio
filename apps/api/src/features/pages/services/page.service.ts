@@ -287,6 +287,31 @@ const validated = validateOrThrow(
     return page;
   }
 
+
+async listPublishedForSitemap() {
+  const pages = await Page.find({
+    status: "published",
+    publishedSnapshot: { $ne: null },
+  })
+    .select(
+      "publishedSnapshot.slug publishedSnapshot.publishedAt publishedSnapshot.seo",
+    )
+    .sort({ "publishedSnapshot.publishedAt": -1 })
+    .lean();
+
+  return pages
+    .filter((page) => page.publishedSnapshot)
+    .map((page) => ({
+      slug: page.publishedSnapshot!.slug,
+      publishedAt: page.publishedSnapshot!.publishedAt,
+      seo: {
+        noIndex: page.publishedSnapshot!.seo?.noIndex ?? false,
+        canonicalUrl:
+          page.publishedSnapshot!.seo?.canonicalUrl ?? "",
+      },
+    }));
+}
+
   async getPublishedBySlug(slug: string) {
     const normalizedSlug = slug.trim().toLowerCase();
 

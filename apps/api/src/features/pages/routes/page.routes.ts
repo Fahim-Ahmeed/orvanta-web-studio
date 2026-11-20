@@ -12,6 +12,10 @@ router.get("/public/:slug", (req, res, next) =>
   pageController.getPublishedBySlug(req, res, next),
 );
 
+router.get("/public", (req, res, next) =>
+  pageController.listPublishedForSitemap(req, res, next),
+);
+
 // All routes below require admin authentication.
 router.use(requireAdmin);
 

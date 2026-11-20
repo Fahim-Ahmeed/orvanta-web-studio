@@ -139,6 +139,23 @@ export class PageController {
     }
   }
 
+async listPublishedForSitemap(
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const result = await pageService.listPublishedForSitemap();
+
+    return res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    return handleError(error, res, next);
+  }
+}
+
   async getPublishedBySlug(
     req: Request,
     res: Response,
