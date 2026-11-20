@@ -23,11 +23,20 @@ export interface PageSection {
   animationPreset: string;
   settings: Record<string, unknown>;
 }
-
+export interface PageSEO {
+  metaTitle?: string;
+  metaDescription?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  noIndex?: boolean;
+}
 export interface PublishedPage {
   title: string;
   slug: string;
   sections: PageSection[];
+  seo?: PageSEO;
   version: number;
   publishedAt: string;
 }
