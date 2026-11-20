@@ -1,5 +1,6 @@
 
 import type { ValidationResult } from "../../../shared/validation/validation.types";
+
 import type {
   DesignTokens,
   SiteSettings,
@@ -9,6 +10,10 @@ import type {
   ContactWidgetItem,
   ContactChannel,
 } from "../models/design-settings.model";
+
+// ======================================================
+// DESIGN SETTINGS VALIDATION
+// ======================================================
 
 const ALLOWED_ROOT_FIELDS = new Set([
   "typography",
@@ -262,6 +267,9 @@ export function validateDesignSettingsInput(
   };
 }
 
+// ======================================================
+// COMMON SITE VALIDATION HELPERS
+// ======================================================
 
 const SITE_LINK_FIELDS = new Set([
   "id",
@@ -292,6 +300,10 @@ function validateNonEmptyString(
   return null;
 }
 
+// ======================================================
+// SITE LINK VALIDATION
+// ======================================================
+
 function validateSiteLink(
   input: unknown,
   field: string,
@@ -303,24 +315,24 @@ function validateSiteLink(
     };
   }
 
- const requiredLinkFields = [
-  "id",
-  "label",
-  "type",
-  "target",
-  "visible",
-  "displayOrder",
-  "openInNewTab",
-];
+  const requiredLinkFields = [
+    "id",
+    "label",
+    "type",
+    "target",
+    "visible",
+    "displayOrder",
+    "openInNewTab",
+  ];
 
-for (const requiredField of requiredLinkFields) {
-  if (!(requiredField in input)) {
-    return {
-      success: false,
-      message: `${field}.${requiredField} is required.`,
-    };
+  for (const requiredField of requiredLinkFields) {
+    if (!(requiredField in input)) {
+      return {
+        success: false,
+        message: `${field}.${requiredField} is required.`,
+      };
+    }
   }
-}
 
   const idError = validateNonEmptyString(input.id, `${field}.id`, 100);
   if (idError) return { success: false, message: idError };
@@ -338,42 +350,48 @@ for (const requiredField of requiredLinkFields) {
       message: `${field}.type must be section, page, or external.`,
     };
   }
-const icon = input.icon === undefined ? "" : input.icon;
-const iconUrl = input.iconUrl === undefined ? "" : input.iconUrl;
 
-if (typeof icon !== "string" || icon.length > 40) {
-  return {
-    success: false,
-    message: `${field}.icon must be a string of at most 40 characters.`,
-  };
-}
+  const icon = input.icon === undefined ? "" : input.icon;
+  const iconUrl = input.iconUrl === undefined ? "" : input.iconUrl;
 
-if (
-  typeof iconUrl !== "string" ||
-  iconUrl.length > 2048
-) {
-  return {
-    success: false,
-    message: `${field}.iconUrl must be a string of at most 2048 characters.`,
-  };
-}
+  if (typeof icon !== "string" || icon.length > 40) {
+    return {
+      success: false,
+      message: `${field}.icon must be a string of at most 40 characters.`,
+    };
+  }
+
+  if (typeof iconUrl !== "string" || iconUrl.length > 2048) {
+    return {
+      success: false,
+      message: `${field}.iconUrl must be a string of at most 2048 characters.`,
+    };
+  }
+
   const targetError = validateNonEmptyString(
     input.target,
     `${field}.target`,
     2048,
   );
+
   if (targetError) return { success: false, message: targetError };
 
   const target = (input.target as string).trim();
 
-  if (input.type === "section" && !/^[A-Za-z][A-Za-z0-9_-]{0,99}$/.test(target)) {
+  if (
+    input.type === "section" &&
+    !/^[A-Za-z][A-Za-z0-9_-]{0,99}$/.test(target)
+  ) {
     return {
       success: false,
       message: `${field}.target must be a valid section ID.`,
     };
   }
 
-  if (input.type === "page" && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)) {
+  if (
+    input.type === "page" &&
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(target)
+  ) {
     return {
       success: false,
       message: `${field}.target must be a valid page slug.`,
@@ -409,22 +427,24 @@ if (
       };
     }
   }
-let pageSlug: string | undefined;
 
-if (input.pageSlug !== undefined) {
-  if (
-    typeof input.pageSlug !== "string" ||
-    (input.pageSlug !== "" &&
-      !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.pageSlug))
-  ) {
-    return {
-      success: false,
-      message: `${field}.pageSlug must be empty or a valid page slug.`,
-    };
+  let pageSlug: string | undefined;
+
+  if (input.pageSlug !== undefined) {
+    if (
+      typeof input.pageSlug !== "string" ||
+      (input.pageSlug !== "" &&
+        !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.pageSlug))
+    ) {
+      return {
+        success: false,
+        message: `${field}.pageSlug must be empty or a valid page slug.`,
+      };
+    }
+
+    pageSlug = input.pageSlug.trim();
   }
 
-  pageSlug = input.pageSlug.trim();
-}
   if (typeof input.visible !== "boolean") {
     return {
       success: false,
@@ -445,23 +465,24 @@ if (input.pageSlug !== undefined) {
     10000,
     `${field}.displayOrder`,
   );
+
   if (orderError) return { success: false, message: orderError };
 
   return {
-  success: true,
-  data: {
-    id: (input.id as string).trim(),
-    label: (input.label as string).trim(),
-    icon: icon.trim(),
-    iconUrl: iconUrl.trim(),
-    type: input.type,
-    target,
-    ...(pageSlug !== undefined ? { pageSlug } : {}),
-    visible: input.visible,
-    displayOrder: input.displayOrder as number,
-    openInNewTab: input.openInNewTab,
-  },
-};
+    success: true,
+    data: {
+      id: (input.id as string).trim(),
+      label: (input.label as string).trim(),
+      icon: icon.trim(),
+      iconUrl: iconUrl.trim(),
+      type: input.type,
+      target,
+      ...(pageSlug !== undefined ? { pageSlug } : {}),
+      visible: input.visible,
+      displayOrder: input.displayOrder as number,
+      openInNewTab: input.openInNewTab,
+    },
+  };
 }
 
 function validateSiteLinks(
@@ -492,6 +513,7 @@ function validateSiteLinks(
   }
 
   const ids = links.map((link) => link.id);
+
   if (new Set(ids).size !== ids.length) {
     return {
       success: false,
@@ -501,6 +523,10 @@ function validateSiteLinks(
 
   return { success: true, data: links };
 }
+
+// ======================================================
+// FOOTER VALIDATION
+// ======================================================
 
 function validateFooterColumns(
   input: unknown,
@@ -541,6 +567,7 @@ function validateFooterColumns(
       10000,
       `${field}.displayOrder`,
     );
+
     if (orderError) return { success: false, message: orderError };
 
     if (typeof column.visible !== "boolean") {
@@ -556,9 +583,11 @@ function validateFooterColumns(
         message: "Footer column IDs must be unique.",
       };
     }
+
     ids.add(column.id as string);
 
     const linksResult = validateSiteLinks(column.links, `${field}.links`, 30);
+
     if (!linksResult.success || !linksResult.data) {
       return {
         success: false,
@@ -577,6 +606,11 @@ function validateFooterColumns(
 
   return { success: true, data: columns };
 }
+
+// ======================================================
+// CONTACT WIDGET VALIDATION
+// ======================================================
+
 const CONTACT_WIDGET_FIELDS = new Set([
   "enabled",
   "title",
@@ -642,9 +676,7 @@ function validateContactTarget(
 
   if (
     type === "messenger" &&
-    !["m.me", "www.messenger.com", "messenger.com"].includes(
-      url.hostname,
-    )
+    !["m.me", "www.messenger.com", "messenger.com"].includes(url.hostname)
   ) {
     return `${field} must use an approved Messenger domain.`;
   }
@@ -702,8 +734,7 @@ function validateContactWidget(
   ) {
     return {
       success: false,
-      message:
-        "contactWidget.position must be bottom-right or bottom-left.",
+      message: "contactWidget.position must be bottom-right or bottom-left.",
     };
   }
 
@@ -800,6 +831,7 @@ function validateContactWidget(
     }
 
     const target = item.target.trim();
+
     const targetError = validateContactTarget(
       type,
       target,
@@ -850,25 +882,83 @@ function validateContactWidget(
     },
   };
 }
+
+// ======================================================
+// FAVICON URL VALIDATION
+// ======================================================
+
+function validateFaviconUrl(value: unknown): ValidationResult<string> {
+  if (value === undefined || value === null) {
+    return {
+      success: true,
+      data: "",
+    };
+  }
+
+  if (typeof value !== "string" || value.length > 2048) {
+    return {
+      success: false,
+      message: "faviconUrl must be a string of at most 2048 characters.",
+    };
+  }
+
+  const faviconUrl = value.trim();
+
+  // Empty URL means favicon has been removed.
+  if (!faviconUrl) {
+    return {
+      success: true,
+      data: "",
+    };
+  }
+
+  try {
+    const parsed = new URL(faviconUrl);
+
+    if (
+      !["https:", "http:"].includes(parsed.protocol) ||
+      !parsed.hostname ||
+      parsed.username ||
+      parsed.password
+    ) {
+      throw new Error("Invalid favicon URL");
+    }
+  } catch {
+    return {
+      success: false,
+      message: "faviconUrl must be a valid HTTP(S) URL.",
+    };
+  }
+
+  return {
+    success: true,
+    data: faviconUrl,
+  };
+}
+
+// ======================================================
+// SITE SETTINGS VALIDATION
+// ======================================================
+
 export function validateSiteSettingsInput(
   input: unknown,
 ): ValidationResult<SiteSettings> {
   if (
     !isRecord(input) ||
-   !hasOnlyAllowedFields(
-  input,
-  new Set([
-    "homepageSlug",
-    "navigation",
-    "footer",
-    "contactWidget",
-  ]),
-)
+    !hasOnlyAllowedFields(
+      input,
+      new Set([
+        "homepageSlug",
+        "faviconUrl",
+        "navigation",
+        "footer",
+        "contactWidget",
+      ]),
+    )
   ) {
     return {
       success: false,
-      message:
-  "Site settings contain unsupported fields.",
+      message: "Site settings contain unsupported fields.",
     };
   }
 
@@ -886,10 +976,19 @@ export function validateSiteSettingsInput(
     };
   }
 
+  const faviconResult = validateFaviconUrl(input.faviconUrl);
+
+  if (!faviconResult.success || faviconResult.data === undefined) {
+    return {
+      success: false,
+      message: faviconResult.message ?? "Invalid favicon URL.",
+    };
+  }
 
   const navigation = input.navigation;
   const footer = input.footer;
   const contactWidget = input.contactWidget;
+
   if (
     !isRecord(navigation) ||
     !hasOnlyAllowedFields(
@@ -906,49 +1005,56 @@ export function validateSiteSettingsInput(
   if (
     !isRecord(footer) ||
     !hasOnlyAllowedFields(
-  footer,
-  new Set([
-    "visible",
-    "description",
-    "copyrightText",
-    "columns",
-    "socialLinks",
-    "contactWidget",
-  ]),
-)
+      footer,
+      new Set([
+        "visible",
+        "description",
+        "copyrightText",
+        "columns",
+        "socialLinks",
+        "contactWidget",
+      ]),
+    )
   ) {
     return {
       success: false,
       message: "footer settings are invalid.",
     };
   }
-if (contactWidget !== undefined) {
-  const contactWidgetResult = validateContactWidget(contactWidget);
 
-  if (!contactWidgetResult.success || !contactWidgetResult.data) {
-    return {
-      success: false,
-      message:
-        contactWidgetResult.message ??
-        "Invalid contact widget settings.",
-    };
+  if (contactWidget !== undefined) {
+    const contactWidgetResult = validateContactWidget(contactWidget);
+
+    if (!contactWidgetResult.success || !contactWidgetResult.data) {
+      return {
+        success: false,
+        message:
+          contactWidgetResult.message ?? "Invalid contact widget settings.",
+      };
+    }
   }
-}
+
   const brandError = validateNonEmptyString(
     navigation.brandName,
     "navigation.brandName",
     100,
   );
-  const tagline =
-  navigation.tagline === undefined ? "Simplifying Technology" : navigation.tagline;
 
-if (typeof tagline !== "string" || tagline.trim().length > 120) {
-  return {
-    success: false,
-    message: "navigation.tagline must be a string of at most 120 characters.",
-  };
-}
-  if (brandError) return { success: false, message: brandError };
+  if (brandError) {
+    return { success: false, message: brandError };
+  }
+
+  const tagline =
+    navigation.tagline === undefined
+      ? "Simplifying Technology"
+      : navigation.tagline;
+
+  if (typeof tagline !== "string" || tagline.trim().length > 120) {
+    return {
+      success: false,
+      message: "navigation.tagline must be a string of at most 120 characters.",
+    };
+  }
 
   if (
     typeof navigation.logoUrl !== "string" ||
@@ -1000,6 +1106,7 @@ if (typeof tagline !== "string" || tagline.trim().length > 120) {
     "navigation.items",
     50,
   );
+
   if (!navigationLinks.success || !navigationLinks.data) {
     return {
       success: false,
@@ -1012,6 +1119,7 @@ if (typeof tagline !== "string" || tagline.trim().length > 120) {
     "footer.socialLinks",
     20,
   );
+
   if (!socialLinks.success || !socialLinks.data) {
     return {
       success: false,
@@ -1020,6 +1128,7 @@ if (typeof tagline !== "string" || tagline.trim().length > 120) {
   }
 
   const columns = validateFooterColumns(footer.columns);
+
   if (!columns.success || !columns.data) {
     return {
       success: false,
@@ -1031,6 +1140,7 @@ if (typeof tagline !== "string" || tagline.trim().length > 120) {
     success: true,
     data: {
       homepageSlug,
+      faviconUrl: faviconResult.data,
       navigation: {
         brandName: (navigation.brandName as string).trim(),
         tagline: tagline.trim(),
@@ -1045,21 +1155,22 @@ if (typeof tagline !== "string" || tagline.trim().length > 120) {
         columns: columns.data,
         socialLinks: socialLinks.data,
       },
-      contactWidget: contactWidget === undefined
-  ? {
-      enabled: true,
-      title: "Contact us",
-      style: "expand",
-      scope: "all",
-      position: "bottom-right",
-      items: [],
-    }
-  : (
-      validateContactWidget(contactWidget) as {
-        success: true;
-        data: ContactWidgetSettings;
-      }
-    ).data,
+      contactWidget:
+        contactWidget === undefined
+          ? {
+              enabled: true,
+              title: "Contact us",
+              style: "expand",
+              scope: "all",
+              position: "bottom-right",
+              items: [],
+            }
+          : (
+              validateContactWidget(contactWidget) as {
+                success: true;
+                data: ContactWidgetSettings;
+              }
+            ).data,
     },
   };
 }

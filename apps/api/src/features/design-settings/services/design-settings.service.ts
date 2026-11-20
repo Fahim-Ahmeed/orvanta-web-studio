@@ -40,7 +40,7 @@ const DEFAULT_SETTINGS: DesignTokens = {
 
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   homepageSlug: "hero",
-
+  faviconUrl: "",
   navigation: {
     brandName: "Orvanta",
     logoUrl: "",

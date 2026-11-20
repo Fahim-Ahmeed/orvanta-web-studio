@@ -414,6 +414,7 @@ export default function SiteSettingsEditor({
   onChange,
 }: SiteSettingsEditorProps) {
   const [isLogoPickerOpen, setIsLogoPickerOpen] = useState(false);
+  const [isFaviconPickerOpen, setIsFaviconPickerOpen] = useState(false);
   const navigation = value.navigation;
   const footer = value.footer;
   const homepageSlug = value.homepageSlug || "hero";
@@ -564,6 +565,69 @@ export default function SiteSettingsEditor({
             </span>
           ) : null}
         </label>
+      </section>
+
+      <section className="grid gap-4 rounded-xl border border-border p-5">
+        <div>
+          <h2 className="text-lg font-semibold">Website favicon</h2>
+          <p className="mt-1 text-sm text-muted">
+            Choose the small icon displayed in the browser tab and bookmarks.
+            Use a square image for the best result.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4">
+          {value.faviconUrl ? (
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={value.faviconUrl}
+                alt="Website favicon preview"
+                className="h-12 w-12 rounded-lg border border-border bg-background object-contain p-1"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsFaviconPickerOpen(true)}
+                  className="rounded-lg border border-border px-3 py-2 text-sm"
+                >
+                  Change favicon
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...value, faviconUrl: "" })}
+                  className="rounded-lg border border-border px-3 py-2 text-sm text-red-600"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsFaviconPickerOpen(true)}
+              className="rounded-lg border border-border px-3 py-2 text-sm"
+            >
+              Choose favicon from Media Library
+            </button>
+          )}
+        </div>
+
+        <MediaPicker
+          isOpen={isFaviconPickerOpen}
+          onClose={() => setIsFaviconPickerOpen(false)}
+          resourceType="image"
+          title="Choose website favicon"
+          onSelect={(media: MediaItem) => {
+            onChange({ ...value, faviconUrl: media.secureUrl });
+            setIsFaviconPickerOpen(false);
+          }}
+        />
+
+        <p className="text-xs text-muted">
+          Save the settings draft and publish Design Settings to apply the
+          favicon to the customer website.
+        </p>
       </section>
 
       <section className="grid gap-4 rounded-xl border border-border p-5">

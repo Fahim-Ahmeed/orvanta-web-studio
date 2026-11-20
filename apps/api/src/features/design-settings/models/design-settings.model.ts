@@ -419,6 +419,7 @@ export interface SiteSettings {
     columns: FooterColumn[];
     socialLinks: SiteLink[];
   };
+  faviconUrl: string;
   contactWidget: ContactWidgetSettings;
 }
 export interface PublishedDesignSnapshot {

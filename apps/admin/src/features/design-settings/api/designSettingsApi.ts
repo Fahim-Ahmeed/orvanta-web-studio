@@ -78,6 +78,7 @@ export interface ContactWidgetSettings {
 
 export interface SiteSettings {
   homepageSlug: string;
+  faviconUrl?: string;
   navigation: {
   brandName: string;
   tagline?: string;
