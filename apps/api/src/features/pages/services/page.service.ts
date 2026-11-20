@@ -213,16 +213,28 @@ const draftSections: PageSectionDocument[] =
 
 
 
-    const validated = validateOrThrow(
-      {
-        title: page.title,
-        slug: page.slug,
-        status: "published",
-        sections: draftSections,
-        seo: page.draftSEO ?? DEFAULT_SEO,
-      },
-      { mode: "publish" },
-    );
+    const draftSEO = page.draftSEO
+  ? {
+      metaTitle: page.draftSEO.metaTitle ?? "",
+      metaDescription: page.draftSEO.metaDescription ?? "",
+      canonicalUrl: page.draftSEO.canonicalUrl ?? "",
+      ogTitle: page.draftSEO.ogTitle ?? "",
+      ogDescription: page.draftSEO.ogDescription ?? "",
+      ogImage: page.draftSEO.ogImage ?? "",
+      noIndex: page.draftSEO.noIndex ?? false,
+    }
+  : DEFAULT_SEO;
+
+const validated = validateOrThrow(
+  {
+    title: page.title,
+    slug: page.slug,
+    status: "published",
+    sections: draftSections,
+    seo: draftSEO,
+  },
+  { mode: "publish" },
+);
 
     const nextVersion =
       (page.publishedSnapshot?.version ?? 0) + 1;
