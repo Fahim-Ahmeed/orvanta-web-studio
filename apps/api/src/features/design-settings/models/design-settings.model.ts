@@ -227,6 +227,12 @@ const siteSettingsSchema = new Schema(
       lowercase: true,
       default: "hero",
       match: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    },    
+    faviconUrl: {
+      type: String,
+      trim: true,
+      maxlength: 2048,
+      default: "",
     },
     navigation: {
     brandName: {
